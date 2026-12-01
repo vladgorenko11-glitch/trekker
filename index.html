@@ -6380,6 +6380,7 @@ html.xm-theme .hws-nav { background: rgba(255,255,255,0.16); }
 .xa-ttl span { display: block; margin-top: 1px; font-size: 12px; color: #F3D790; }
 .xa-x { flex: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 16px; color: #fff; background: rgba(120,0,16,.55); border: 1.5px solid rgba(255,205,205,.75); }
 .xa-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; width: max(min(128vw, calc(100svh - 150px)), calc(100svh * 1254 / 2214)); aspect-ratio: 1254 / 2214; container-type: inline-size; }
+.xa-stage { transition: transform .95s cubic-bezier(.45,0,.2,1); will-change: transform; }
 .xa-stage > img { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .xa-cell { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: .5cqw; -webkit-tap-highlight-color: transparent; }
 .xa-cell.future { background: rgba(0,0,0,.12); }
@@ -22614,8 +22615,24 @@ function xmAdvClaim(cell, dayOverride){
   cell.classList.remove('today', 'future', 'missed'); cell.classList.add('claimed', 'opening');
   const hint = document.getElementById('xaHint'); if (hint) hint.textContent = '';
   if (navigator.vibrate) { try{ navigator.vibrate(30); }catch(e){} }
-  setTimeout(() => xmAdvShowReward(n, rw, pts), 650);
+  const zoomed = xaZoomTo(cell);
+  setTimeout(() => xmAdvShowReward(n, rw, pts), zoomed ? 1250 : 650);
 }
+// Камера наближається до відкритої комірки (і повертається назад після нагороди)
+function xaZoomTo(cell){
+  try{
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const st = document.querySelector('#xaFull .xa-stage'); if (!st) return false;
+    const W = st.offsetWidth, H = st.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    const cx = cell.offsetLeft + cell.offsetWidth / 2 - W / 2, cy = cell.offsetTop + cell.offsetHeight / 2 - H / 2;
+    const k = Math.max(1.8, Math.min(2.8, Math.min(vw / (cell.offsetWidth * 1.9), 2.8)));
+    const mx = Math.max(0, (k * W - vw) / 2), my = Math.max(0, (k * H - vh) / 2);
+    const sx = Math.max(-mx, Math.min(mx, -k * cx)), sy = Math.max(-my, Math.min(my, -k * cy));
+    st.style.transform = 'translate(-50%, -50%) translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(' + k.toFixed(3) + ')';
+    return true;
+  }catch(e){ return false; }
+}
+function xaZoomReset(){ const st = document.querySelector('#xaFull .xa-stage'); if (st) st.style.transform = ''; }
 function xmAdvShowReward(n, rw, pts){
   const f = document.getElementById('xaFull'); if (!f) return;
   const box = document.createElement('div'); box.className = 'xa-rw';
@@ -22641,6 +22658,7 @@ function xmAdvShowReward(n, rw, pts){
   f.appendChild(box);
   document.getElementById('xaRwBtn').addEventListener('click', () => {
     if (box.dataset.done) return; box.dataset.done = '1';
+    xaZoomReset();
     if (rw.kind === 'gold'){ box.remove(); xmAdvShowSkinPick(n); return; }
     if (rw.kind === 'candy') dbFlyEnergy(document.getElementById('xaRwIco'), pts);
     if (XA_OPEN_ANY){ box.remove(); xaBusy = false; return; }
