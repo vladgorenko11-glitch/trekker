@@ -3,8 +3,13 @@
 //
 // Vercel → Project → Settings → Environment Variables:
 //   GEMINI_API_KEY   (обов'язково)  ключ з https://aistudio.google.com/apikey
-//   GEMINI_MODEL     (необов'язково) за замовчуванням gemini-flash-latest
+//   GEMINI_MODEL     (необов'язково) головна модель, за замовчуванням gemini-3.5-flash
 //   ALLOWED_ORIGIN   (необов'язково) напр. https://my-habits.vercel.app — щоб чужі сайти не палили твою квоту
+//
+// Якщо модель перевантажена (503/429/500), функція сама пробує наступну зі списку.
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const RETRY_STATUSES = [429, 500, 502, 503, 504];
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -33,25 +38,41 @@ module.exports = async (req, res) => {
     return res.status(413).json({ error: 'Запит завеликий' });
   }
 
-  // Модель задає сервер, а не клієнт. Параметри temperature/top_p/top_k не передаємо —
-  // у нових моделях Gemini вони застаріли.
-  const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+  // Модель задає сервер, а не клієнт. Спершу головна, потім запасні.
+  const primary = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+  const models = [...new Set([primary, 'gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'])];
 
-  try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents,
-        systemInstruction,
-        tools,
-        toolConfig: { functionCallingConfig: { mode: 'AUTO' } }
-      })
-    });
-    const data = await r.json().catch(() => ({}));
-    return res.status(r.status).json(data);
-  } catch (e) {
-    return res.status(502).json({ error: 'Не вдалося достукатися до Gemini' });
+  const payload = JSON.stringify({
+    contents,
+    systemInstruction,
+    tools,
+    toolConfig: { functionCallingConfig: { mode: 'AUTO' } }
+  });
+
+  let last = { status: 502, data: { error: 'Не вдалося достукатися до Gemini' } };
+
+  // Один прохід по списку моделей
+  for (let pass = 0; pass < 1; pass++) {
+    for (const model of models) {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: payload
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) return res.status(200).json(data);
+        last = { status: r.status, data };
+        // Помилка запиту або ключа — інша модель не допоможе
+        if (!RETRY_STATUSES.includes(r.status) && r.status !== 404) {
+          return res.status(r.status).json(data);
+        }
+      } catch (e) {
+        last = { status: 502, data: { error: 'Не вдалося достукатися до Gemini' } };
+      }
+    }
   }
+
+  return res.status(last.status).json(last.data);
 };
