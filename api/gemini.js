@@ -3,7 +3,7 @@
 //
 // Vercel → Project → Settings → Environment Variables:
 //   GEMINI_API_KEY   (обов'язково)  ключ з https://aistudio.google.com/apikey
-//   GEMINI_MODEL     (необов'язково) головна модель, за замовчуванням gemini-2.5-flash
+//   GEMINI_MODEL     (необов'язково) головна модель, за замовчуванням gemini-3.5-flash
 //   ALLOWED_ORIGIN   (необов'язково) напр. https://my-habits.vercel.app — щоб чужі сайти не палили твою квоту
 //
 // Якщо модель перевантажена (503/429/500), функція сама пробує наступну зі списку.
@@ -39,8 +39,8 @@ module.exports = async (req, res) => {
   }
 
   // Модель задає сервер, а не клієнт. Спершу головна, потім запасні.
-  const primary = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const models = [...new Set([primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'])];
+  const primary = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+  const models = [...new Set([primary, 'gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'])];
 
   const payload = JSON.stringify({
     contents,
@@ -51,8 +51,8 @@ module.exports = async (req, res) => {
 
   let last = { status: 502, data: { error: 'Не вдалося достукатися до Gemini' } };
 
-  // Два проходи по списку моделей, між ними коротка пауза
-  for (let pass = 0; pass < 2; pass++) {
+  // Один прохід по списку моделей
+  for (let pass = 0; pass < 1; pass++) {
     for (const model of models) {
       const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
       try {
@@ -72,7 +72,6 @@ module.exports = async (req, res) => {
         last = { status: 502, data: { error: 'Не вдалося достукатися до Gemini' } };
       }
     }
-    if (pass === 0) await sleep(1200);
   }
 
   return res.status(last.status).json(last.data);
