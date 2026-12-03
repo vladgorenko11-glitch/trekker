@@ -24887,6 +24887,13 @@ setTimeout(() => checkEventReminder(), 1300);
   const WN_COMP = '<div style="display:flex;justify-content:center"><div style="display:flex;align-items:center;gap:8px;padding:12px 24px 12px 18px;border-radius:999px;background:linear-gradient(180deg,#FFC56E,#FF8A1F);color:#3A1400;font:800 40px Rubik,sans-serif;box-shadow:0 10px 30px rgba(255,130,30,.45)"><span style="font-size:34px">⚡</span>+75</div></div>';
   const WHATS_NEW = [
     {
+      id: '2026-12-03-ai-assistant',
+      date: '3 грудня',
+      slides: [
+        { c:'#6C5CE7', emoji:'🤖', tag:'НОВЕ', title:'ШІ-помічник', text:'Натисни 🤖 унизу праворуч і напиши або продиктуй команду: «додай завдання купити хліб», «відміть спорт», «зустріч завтра о 18:00». Помічник усе зробить сам.' }
+      ]
+    },
+    {
       id: '2026-11-08-xmas-advent-darker-gray',
       date: '8 листопада',
       slides: [
@@ -25125,5 +25132,387 @@ setTimeout(() => checkEventReminder(), 1300);
   if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
 })();
 </script>
+<style id="ai-agent-css">
+  #aiFab{
+    position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom,0px));
+    width:54px; height:54px; border-radius:50%; border:0; padding:0; z-index:9000;
+    display:grid; place-items:center; font-size:25px; line-height:1; color:#fff; cursor:pointer;
+    background:linear-gradient(145deg,var(--bg-accent),var(--bg-accent-2));
+    box-shadow:0 8px 24px rgba(108,92,231,.45), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  #aiFab:active{ transform:scale(.94); }
+  #aiSheet{
+    position:fixed; inset:0; z-index:10060; display:none;
+    background:rgba(5,6,10,.55); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  #aiSheet.open{ display:flex; align-items:flex-end; justify-content:center; }
+  .ai-panel{
+    width:100%; max-width:520px; height:78vh; height:min(78dvh,680px);
+    display:flex; flex-direction:column;
+    background:var(--bg-elevated); border:1px solid var(--card-border); border-bottom:0;
+    border-radius:var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  @media (prefers-reduced-motion:no-preference){
+    #aiSheet.open .ai-panel{ animation:aiUp .22s ease-out; }
+    @keyframes aiUp{ from{ transform:translateY(28px); opacity:0; } }
+  }
+  .ai-head{ display:flex; align-items:center; justify-content:space-between; padding:16px 18px 10px; }
+  .ai-head b{ font-size:17px; font-weight:600; color:var(--text-primary); }
+  .ai-x{ width:34px; height:34px; border-radius:50%; border:0; background:var(--card); color:var(--text-secondary); font-size:18px; cursor:pointer; }
+  .ai-log{ flex:1; overflow-y:auto; padding:6px 16px 12px; display:flex; flex-direction:column; gap:9px; -webkit-overflow-scrolling:touch; }
+  .ai-msg{ max-width:86%; padding:10px 13px; border-radius:17px; font-size:15px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
+  .ai-msg.me{ align-self:flex-end; color:#fff; border-bottom-right-radius:6px; background:linear-gradient(145deg,var(--bg-accent),var(--bg-accent-2)); }
+  .ai-msg.bot{ align-self:flex-start; color:var(--text-primary); background:var(--card); border:1px solid var(--card-border); border-bottom-left-radius:6px; }
+  .ai-msg.wait{ color:var(--text-secondary); }
+  @media (prefers-reduced-motion:no-preference){ .ai-msg.wait{ animation:aiPulse 1.1s ease-in-out infinite; } @keyframes aiPulse{ 50%{ opacity:.45; } } }
+  .ai-act{ align-self:flex-start; font-size:13px; padding:5px 11px; border-radius:999px; color:var(--text-secondary); background:rgba(255,255,255,.06); }
+  .ai-act.err{ color:var(--danger); background:rgba(255,107,91,.1); }
+  .ai-hints{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .ai-hint{ border:1px solid var(--card-border); background:var(--card); color:var(--text-secondary); padding:8px 12px; border-radius:999px; font-size:14px; cursor:pointer; font-family:inherit; }
+  .ai-row{ display:flex; gap:8px; padding:10px 14px 14px; }
+  .ai-in{ flex:1; min-width:0; height:46px; border-radius:23px; border:1px solid var(--card-border); background:var(--card); color:var(--text-primary); padding:0 16px; font-size:16px; font-family:inherit; outline:none; }
+  .ai-in:focus-visible{ border-color:var(--bg-accent); }
+  .ai-btn{ flex:none; width:46px; height:46px; border-radius:50%; border:0; cursor:pointer; display:grid; place-items:center; font-size:20px; color:#fff; background:linear-gradient(145deg,var(--bg-accent),var(--bg-accent-2)); }
+  .ai-btn.mic{ background:var(--card); border:1px solid var(--card-border); }
+  .ai-btn.mic.on{ background:var(--danger); border-color:var(--danger); }
+  .ai-btn[hidden]{ display:none; }
+  .ai-btn:disabled{ opacity:.45; }
+</style>
+
+<script id="ai-agent-js">
+/* ================= ШІ-ПОМІЧНИК (Gemini через /api/gemini) =================
+   Помічник керує застосунком ТИМИ Ж функціями, що й кнопки: commitQuickTask, bumpHabitProgress, addWaterGlass…
+   Тому нагороди, серії, звуки та збереження працюють як при ручних діях.
+   Ключ Gemini тут не зберігається — запити йдуть на serverless-функцію /api/gemini. */
+(function(){
+  'use strict';
+  const ENDPOINT = '/api/gemini';
+  const MAX_STEPS = 6;
+  const WEEKDAYS = ['неділя','понеділок','вівторок','середа','четвер','пʼятниця','субота'];
+  const HINTS = ['Додай завдання купити хліб', 'Відміть звичку Спорт', 'Зустріч завтра о 18:00', 'Випив 2 склянки води'];
+  let history = [];   // лише текстові репліки (без викликів функцій), останні 20
+  let busy = false;
+
+  /* ---------- пошук за назвою ---------- */
+  const norm = s => String(s == null ? '' : s).toLowerCase().replace(/[’'`ʼ]/g, "'").replace(/\s+/g, ' ').trim();
+  function pick(items, query, getName){
+    const q = norm(query);
+    if (!q) return { error: 'Порожня назва' };
+    const all = items.map(it => ({ it, n: norm(getName(it)) }));
+    let m = all.filter(x => x.n === q);
+    if (!m.length) m = all.filter(x => x.n && (x.n.includes(q) || q.includes(x.n)));
+    if (m.length === 1) return { item: m[0].it };
+    if (m.length > 1) return { error: 'Знайдено кілька збігів: ' + m.map(x => getName(x.it)).join('; ') + '. Уточни, який саме.' };
+    return { error: 'Нічого не знайдено за назвою «' + query + '»' };
+  }
+  const habitPool = () => habits.filter(h => !h.archived);
+
+  /* ---------- функції, які може викликати модель ---------- */
+  const TOOLS = {
+    add_task(a){
+      const t = String(a.text || '').trim().slice(0, 60);
+      if (!t) return { error: 'Порожній текст завдання' };
+      commitQuickTask(t);
+      return { ok: true, msg: 'Додано завдання: ' + t };
+    },
+    set_task_done(a){
+      const r = pick(quickTasks, a.text, t => t.text);
+      if (r.error) return r;
+      const want = a.done !== false;
+      if (r.item.done !== want) toggleQuickTask(r.item.id);
+      return { ok: true, msg: (want ? 'Виконано: ' : 'Повернуто в роботу: ') + r.item.text };
+    },
+    delete_task(a){
+      const r = pick(quickTasks, a.text, t => t.text);
+      if (r.error) return r;
+      const txt = r.item.text;
+      deleteQuickTask(r.item.id);
+      return { ok: true, msg: 'Видалено завдання: ' + txt };
+    },
+    set_habit_done(a){
+      const r = pick(habitPool(), a.name, h => h.name);
+      if (r.error) return r;
+      const h = r.item;
+      if (!isDueToday(h)) return { error: 'Звичка «' + h.name + '» сьогодні не за розкладом' };
+      const want = a.done !== false;
+      const complete = h.goal > 0 && h.progress >= h.goal;
+      if (want){
+        if (complete) return { ok: true, msg: 'Уже виконано: ' + h.name };
+        let guard = 0;
+        while (h.progress < h.goal && guard++ < 100) bumpHabitProgress(h);
+      } else {
+        if (!complete && h.progress === 0) return { ok: true, msg: 'Не було відмічено: ' + h.name };
+        h.progress = 0;
+        applyToWindowDays(h, today, k => { if (h.days[k] === true) delete h.days[k]; });
+        revertSproutForHabitCompletion(h);
+        feedbackUndo();
+        saveState();
+      }
+      renderAll();
+      return { ok: true, msg: (want ? 'Відмічено: ' : 'Знято відмітку: ') + h.name };
+    },
+    create_habit(a){
+      const name = String(a.name || '').trim().slice(0, 40);
+      if (!name) return { error: 'Порожня назва' };
+      const weekly = a.frequency === 'weekly';
+      const wd = Array.isArray(a.weekdays) ? [...new Set(a.weekdays.map(Number).filter(n => n >= 0 && n <= 6))] : [];
+      if (weekly && !wd.length) return { error: 'Для щотижневої звички потрібні дні тижня (0 = неділя … 6 = субота)' };
+      const goal = Math.max(1, Math.min(50, parseInt(a.goal, 10) || 1));
+      const h = {
+        id: nextId++, name,
+        icon: ICONS[a.icon] ? a.icon : 'flame',
+        colors: COLORS[habits.length % COLORS.length],
+        goal, progress: 0, days: {}, notes: '',
+        reminder: /^\d{2}:\d{2}$/.test(a.reminder || '') ? a.reminder : null,
+        frequency: weekly ? 'weekly' : 'daily',
+        weekdays: weekly ? wd : [],
+        archived: false,
+        createdAt: dayKey(today.getFullYear(), today.getMonth(), today.getDate())
+      };
+      habits.push(h);
+      renderAll(); saveState();
+      return { ok: true, msg: 'Створено звичку: ' + name };
+    },
+    add_event(a){
+      const title = String(a.title || '').trim().slice(0, 80);
+      if (!title) return { error: 'Порожня назва події' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date || '')) return { error: 'Дата має бути у форматі РРРР-ММ-ДД' };
+      const time = /^\d{2}:\d{2}$/.test(a.time || '') ? a.time : '';
+      calEvents.push({
+        id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+        title, date: a.date, time,
+        desc: String(a.desc || '').trim().slice(0, 300),
+        place: String(a.place || '').trim().slice(0, 120),
+        colorIdx: calEvents.length % EV_COLORS.length
+      });
+      saveState();
+      try { if (listsView.screen === 'eventsCalendar') renderListsBody(); } catch (e) {}
+      return { ok: true, msg: 'Подію додано: ' + title + ', ' + a.date + (time ? ' ' + time : '') };
+    },
+    add_water(a){
+      const n = Math.max(1, Math.min(20, parseInt(a.glasses, 10) || 1));
+      const tk = todayDateKeyStr();
+      const before = Math.min(waterLog[tk] || 0, waterGoal);
+      for (let i = 0; i < n; i++){ try { addWaterGlass(); } catch (e) {} }
+      const after = Math.min(waterLog[tk] || 0, waterGoal);
+      return { ok: true, msg: 'Вода: ' + after + ' / ' + waterGoal, added: after - before };
+    },
+    add_list_item(a){
+      const r = pick(lists, a.list_name, l => l.name);
+      if (r.error) return r;
+      const text = String(a.text || '').trim().slice(0, 80);
+      if (!text) return { error: 'Порожній текст' };
+      r.item.items.push({
+        id: genListId(), text, done: false, rating: 0,
+        poster: null, imdbRating: null, year: null, imdbID: null,
+        genre: '', director: '', runtime: '', plot: '', note: ''
+      });
+      saveState();
+      try { renderListsBody(); } catch (e) {}
+      return { ok: true, msg: 'Додано в «' + r.item.name + '»: ' + text };
+    }
+  };
+
+  const S = (description) => ({ type: 'string', description });
+  const DECLS = [
+    { name: 'add_task', description: 'Додає разове завдання на сьогодні (зникне опівночі).',
+      parameters: { type: 'object', properties: { text: S('Текст завдання, до 60 символів') }, required: ['text'] } },
+    { name: 'set_task_done', description: 'Відмічає завдання на сьогодні виконаним (done=true) або повертає в роботу (done=false).',
+      parameters: { type: 'object', properties: { text: S('Назва або частина назви завдання зі стану'), done: { type: 'boolean' } }, required: ['text'] } },
+    { name: 'delete_task', description: 'Видаляє завдання на сьогодні.',
+      parameters: { type: 'object', properties: { text: S('Назва або частина назви завдання') }, required: ['text'] } },
+    { name: 'set_habit_done', description: 'Відмічає звичку виконаною на сьогодні повністю (done=true) або знімає відмітку (done=false).',
+      parameters: { type: 'object', properties: { name: S('Назва звички зі стану'), done: { type: 'boolean' } }, required: ['name'] } },
+    { name: 'create_habit', description: 'Створює нову звичку, яку треба повторювати регулярно.',
+      parameters: { type: 'object', properties: {
+        name: S('Назва звички'),
+        goal: { type: 'integer', description: 'Скільки разів на день, за замовчуванням 1' },
+        frequency: { type: 'string', enum: ['daily', 'weekly'] },
+        weekdays: { type: 'array', items: { type: 'integer' }, description: 'Для weekly: дні тижня, 0 = неділя … 6 = субота' },
+        reminder: S('Час нагадування HH:MM'),
+        icon: { type: 'string', enum: ['meditate','robe','shower','flame','drinks','language','drop','book','heart','dumbbell','pullup','pushup','sun','apple','music','moon'], description: 'Найближча за змістом іконка' }
+      }, required: ['name'] } },
+    { name: 'add_event', description: 'Додає подію в календар на конкретну дату.',
+      parameters: { type: 'object', properties: {
+        title: S('Назва події'), date: S('Дата РРРР-ММ-ДД'), time: S('Час HH:MM, якщо є'),
+        place: S('Місце, якщо є'), desc: S('Опис, якщо є')
+      }, required: ['title', 'date'] } },
+    { name: 'add_water', description: 'Відмічає випиті склянки води.',
+      parameters: { type: 'object', properties: { glasses: { type: 'integer', description: 'Кількість склянок, за замовчуванням 1' } } } },
+    { name: 'add_list_item', description: 'Додає пункт у власний список користувача (фільми, покупки тощо).',
+      parameters: { type: 'object', properties: { list_name: S('Назва списку зі стану'), text: S('Текст пункту') }, required: ['list_name', 'text'] } }
+  ];
+
+  /* ---------- контекст для моделі ---------- */
+  function buildSystem(){
+    const d = new Date();
+    const tk = todayDateKeyStr();
+    const pad = n => String(n).padStart(2, '0');
+    const snap = {
+      habitsToday: habitPool().filter(h => isDueToday(h)).map(h => ({ name: h.name, progress: h.progress, goal: h.goal, done: h.goal > 0 && h.progress >= h.goal })),
+      habitsNotToday: habitPool().filter(h => !isDueToday(h)).map(h => h.name),
+      tasks: quickTasks.map(t => ({ text: t.text, done: t.done })),
+      lists: lists.map(l => l.name),
+      water: { drunk: Math.min(waterLog[tk] || 0, waterGoal), goal: waterGoal }
+    };
+    return [
+      'Ти — помічник усередині застосунку-трекера звичок. Керуєш застосунком лише через надані функції.',
+      'Відповідай українською, коротко (1–2 речення), без markdown.',
+      'Сьогодні ' + evTodayKey() + ' (' + WEEKDAYS[d.getDay()] + '), зараз ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '. Відносні дати («завтра», «у пʼятницю») обчислюй від сьогодні.',
+      'Правила:',
+      '- Разова справа на сьогодні → add_task. Справа з конкретною датою чи часом → add_event. Те, що треба повторювати регулярно → create_habit.',
+      '- Виконання звички → set_habit_done, виконання завдання → set_task_done. Назви бери зі стану нижче.',
+      '- Якщо назва неоднозначна — постав одне коротке уточнювальне питання замість вгадування.',
+      '- Не стверджуй, що щось зроблено, поки функція не повернула ok. Якщо функція повернула error — поясни причину.',
+      '- Якщо просять те, чого немає у функціях, скажи про це прямо.',
+      'Стан застосунку зараз: ' + JSON.stringify(snap)
+    ].join('\n');
+  }
+
+  /* ---------- запит до Gemini ---------- */
+  async function callGemini(contents, system){
+    let res;
+    try {
+      res = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents, systemInstruction: { parts: [{ text: system }] }, tools: [{ functionDeclarations: DECLS }] })
+      });
+    } catch (e) { throw new Error('Немає звʼязку з сервером'); }
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok){
+      if (res.status === 404) throw new Error('Не знайдено /api/gemini — помічник працює лише на Vercel-деплої (або через vercel dev)');
+      const m = data && data.error && (data.error.message || data.error);
+      throw new Error(typeof m === 'string' && m ? m : 'Помилка ' + res.status);
+    }
+    return data;
+  }
+
+  async function runTurn(text){
+    const userMsg = { role: 'user', parts: [{ text }] };
+    const contents = history.concat([userMsg]);
+    const system = buildSystem();
+    for (let step = 0; step < MAX_STEPS; step++){
+      const data = await callGemini(contents, system);
+      const cand = data.candidates && data.candidates[0];
+      if (!cand || !cand.content){
+        const why = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || 'порожня відповідь';
+        throw new Error('Модель не відповіла (' + why + ')');
+      }
+      const parts = cand.content.parts || [];
+      contents.push(cand.content);               // цілком, разом із thoughtSignature
+      const calls = parts.filter(p => p.functionCall);
+      if (!calls.length){
+        const reply = parts.map(p => p.text || '').join('').trim() || 'Готово.';
+        history.push(userMsg, { role: 'model', parts: [{ text: reply }] });
+        if (history.length > 20) history = history.slice(-20);
+        return reply;
+      }
+      const responses = [];
+      for (const p of calls){
+        const fc = p.functionCall;
+        let out;
+        try { out = TOOLS[fc.name] ? TOOLS[fc.name](fc.args || {}) : { error: 'Невідома функція ' + fc.name }; }
+        catch (e) { out = { error: String((e && e.message) || e) }; }
+        addAct(out.msg || out.error || 'Готово', !!out.error);
+        const fr = { name: fc.name, response: out };
+        if (fc.id) fr.id = fc.id;
+        responses.push({ functionResponse: fr });
+      }
+      contents.push({ role: 'user', parts: responses });
+    }
+    throw new Error('Забагато кроків — сформулюй простіше');
+  }
+
+  /* ---------- інтерфейс ---------- */
+  const fab = document.createElement('button');
+  fab.id = 'aiFab'; fab.type = 'button'; fab.setAttribute('aria-label', 'Відкрити ШІ-помічника'); fab.textContent = '🤖';
+  const sheet = document.createElement('div');
+  sheet.id = 'aiSheet';
+  sheet.innerHTML =
+    '<div class="ai-panel" role="dialog" aria-label="ШІ-помічник">' +
+      '<div class="ai-head"><b>Помічник</b><button class="ai-x" type="button" aria-label="Закрити">✕</button></div>' +
+      '<div class="ai-log"></div>' +
+      '<div class="ai-row">' +
+        '<button class="ai-btn mic" type="button" aria-label="Диктувати" hidden>🎤</button>' +
+        '<input class="ai-in" type="text" placeholder="Напиши команду…" enterkeyhint="send" autocomplete="off">' +
+        '<button class="ai-btn send" type="button" aria-label="Надіслати">➤</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(fab);
+  document.body.appendChild(sheet);
+
+  const log = sheet.querySelector('.ai-log');
+  const input = sheet.querySelector('.ai-in');
+  const sendBtn = sheet.querySelector('.send');
+  const micBtn = sheet.querySelector('.mic');
+
+  function bubble(cls, text){
+    const el = document.createElement('div');
+    el.className = cls; el.textContent = text;
+    log.appendChild(el); log.scrollTop = log.scrollHeight;
+    return el;
+  }
+  function addAct(text, isErr){ bubble('ai-act' + (isErr ? ' err' : ''), (isErr ? '⚠️ ' : '✅ ') + text); }
+  function showHints(){
+    const box = document.createElement('div');
+    box.className = 'ai-hints';
+    HINTS.forEach(h => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ai-hint'; b.textContent = h;
+      b.addEventListener('click', () => { input.value = h; send(); });
+      box.appendChild(b);
+    });
+    log.appendChild(box);
+  }
+  function open(){ sheet.classList.add('open'); fab.style.display = 'none'; setTimeout(() => input.focus(), 60); }
+  function close(){ sheet.classList.remove('open'); fab.style.display = ''; }
+
+  async function send(){
+    const text = input.value.trim();
+    if (!text || busy) return;
+    const hints = log.querySelector('.ai-hints'); if (hints) hints.remove();
+    input.value = '';
+    busy = true; sendBtn.disabled = true;
+    bubble('ai-msg me', text);
+    const wait = bubble('ai-msg bot wait', 'Думаю…');
+    try {
+      const reply = await runTurn(text);
+      wait.remove(); bubble('ai-msg bot', reply);
+    } catch (e) {
+      wait.remove(); addAct(e.message || 'Щось пішло не так', true);
+    } finally {
+      busy = false; sendBtn.disabled = false; input.focus();
+    }
+  }
+
+  fab.addEventListener('click', open);
+  sheet.querySelector('.ai-x').addEventListener('click', close);
+  sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) close(); });
+  sendBtn.addEventListener('click', send);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); send(); } });
+
+  /* голосовий ввід (якщо браузер підтримує) */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR){
+    micBtn.hidden = false;
+    let rec = null;
+    micBtn.addEventListener('click', () => {
+      if (rec){ rec.stop(); return; }
+      rec = new SR(); rec.lang = 'uk-UA'; rec.interimResults = false;
+      rec.onresult = ev => { input.value = ev.results[0][0].transcript; send(); };
+      rec.onend = rec.onerror = () => { micBtn.classList.remove('on'); rec = null; };
+      micBtn.classList.add('on');
+      try { rec.start(); } catch (e) { micBtn.classList.remove('on'); rec = null; }
+    });
+  }
+
+  showHints();
+})();
+</script>
+
 </body>
 </html>
