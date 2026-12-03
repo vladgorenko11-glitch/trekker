@@ -24887,6 +24887,13 @@ setTimeout(() => checkEventReminder(), 1300);
   const WN_COMP = '<div style="display:flex;justify-content:center"><div style="display:flex;align-items:center;gap:8px;padding:12px 24px 12px 18px;border-radius:999px;background:linear-gradient(180deg,#FFC56E,#FF8A1F);color:#3A1400;font:800 40px Rubik,sans-serif;box-shadow:0 10px 30px rgba(255,130,30,.45)"><span style="font-size:34px">⚡</span>+75</div></div>';
   const WHATS_NEW = [
     {
+      id: '2026-12-03-ai-faster',
+      date: '3 грудня',
+      slides: [
+        { c:'#6C5CE7', emoji:'⚡', tag:'КРАЩЕ', title:'Швидший помічник', text:'🤖 тепер виконує команди помітно швидше: одразу робить справу й не чекає зайвої відповіді.' }
+      ]
+    },
+    {
       id: '2026-12-03-ai-assistant',
       date: '3 грудня',
       slides: [
@@ -25411,15 +25418,25 @@ setTimeout(() => checkEventReminder(), 1300);
         return reply;
       }
       const responses = [];
+      let allOk = true;
+      const done = [];
       for (const p of calls){
         const fc = p.functionCall;
         let out;
         try { out = TOOLS[fc.name] ? TOOLS[fc.name](fc.args || {}) : { error: 'Невідома функція ' + fc.name }; }
         catch (e) { out = { error: String((e && e.message) || e) }; }
         addAct(out.msg || out.error || 'Готово', !!out.error);
+        if (out.error) allOk = false; else done.push(out.msg || 'Готово');
         const fr = { name: fc.name, response: out };
         if (fc.id) fr.id = fc.id;
         responses.push({ functionResponse: fr });
+      }
+      // Усе вдалося — другий запит до моделі лише для «Готово» не потрібен (економить кілька секунд).
+      // Якщо була помилка — віддаємо її моделі, щоб вона пояснила або перепитала.
+      if (allOk){
+        history.push(userMsg, { role: 'model', parts: [{ text: done.join('; ') }] });
+        if (history.length > 20) history = history.slice(-20);
+        return '';
       }
       contents.push({ role: 'user', parts: responses });
     }
@@ -25480,7 +25497,7 @@ setTimeout(() => checkEventReminder(), 1300);
     const wait = bubble('ai-msg bot wait', 'Думаю…');
     try {
       const reply = await runTurn(text);
-      wait.remove(); bubble('ai-msg bot', reply);
+      wait.remove(); if (reply) bubble('ai-msg bot', reply);
     } catch (e) {
       wait.remove(); addAct(e.message || 'Щось пішло не так', true);
     } finally {
