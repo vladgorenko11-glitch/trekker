@@ -26243,7 +26243,7 @@ setTimeout(() => checkEventReminder(), 1300);
   /* коли на телефоні виїжджає клавіатура — хмарка й поле піднімаються над нею */
   if (window.visualViewport){
     const vv = window.visualViewport;
-    const fit = () => { kbH = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); layout(); };
+    const fit = () => { kbH = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); layout(); setTimeout(layout, 120); setTimeout(layout, 350); };
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
   }
 
@@ -26277,6 +26277,7 @@ setTimeout(() => checkEventReminder(), 1300);
 
   const MG = 6;            // відступ від країв екрана
   let kbH = 0;             // висота екранної клавіатури
+  const vis = () => { const v = window.visualViewport; return v ? { t: v.offsetTop, b: v.offsetTop + v.height } : { t: 0, b: window.innerHeight }; };   // видима частина екрана (iOS зсуває її при клавіатурі)
   let dragEndAt = -1e9;
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
@@ -26295,7 +26296,7 @@ setTimeout(() => checkEventReminder(), 1300);
     let x, y;
     if (prefs.fx == null){ x = k.vw - k.w - 12; y = k.vh - k.sb - k.h - 12; }          // стандартне місце: правий нижній кут
     else { x = k.minX + prefs.fx * (k.maxX - k.minX); y = k.minY + prefs.fy * (k.maxY - k.minY); }
-    if (kbH > 0) y = Math.min(y, k.vh - kbH - k.h - 8);                                    // над клавіатурою
+    const vs = vis(); y = Math.min(y, vs.b - k.h - 8); y = Math.max(y, vs.t + k.st + MG);   // у видимій зоні, над клавіатурою
     x = Math.min(k.maxX, Math.max(k.minX, x)); y = Math.min(k.maxY, Math.max(k.minY, y));
     return { x, y, k };
   }
@@ -26308,7 +26309,7 @@ setTimeout(() => checkEventReminder(), 1300);
     let tx = toLeft ? x - gap - w : x + k.w + gap;
     tx = Math.min(Math.max(MG, tx), k.vw - MG - w);
     let ty = y + (k.h - h) / 2 + 2;
-    ty = Math.min(Math.max(k.st + MG, ty), k.vh - kbH - h - MG);
+    const vs = vis(); ty = Math.min(Math.max(vs.t + k.st + MG, ty), vs.b - h - MG);
     talk.style.left = tx + 'px'; talk.style.top = ty + 'px';
     talk.classList.toggle('al', !toLeft);
   }
