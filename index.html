@@ -25228,6 +25228,7 @@ setTimeout(() => checkEventReminder(), 1300);
     right:auto; left:-6px; border:1px solid var(--card-border); border-top:0; border-right:0;
     border-top-right-radius:0; border-bottom-left-radius:3px;
   }
+  #aiTalk.kb::after, #aiTalk.kb::before{ display:none !important; }
   #aiSay{
     position:fixed; left:0; top:0; z-index:10060; display:none; cursor:pointer;
     width:max-content; max-width:min(340px, calc(100vw - 24px)); box-sizing:border-box; padding:11px 15px; border-radius:20px;
@@ -26238,6 +26239,8 @@ setTimeout(() => checkEventReminder(), 1300);
   document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (isOpen()) closeInput(); else if (isSaying()) hideSay(); } });
   document.addEventListener('pointerdown', e => { if (isOpen() && !talk.contains(e.target) && !fab.contains(e.target)) closeInput(); });
   input.addEventListener('input', () => { wake(); armIdle(); });
+  input.addEventListener('focus', () => { layout(); setTimeout(layout, 150); setTimeout(layout, 400); });
+  input.addEventListener('blur', () => setTimeout(layout, 100));
   sendBtn.addEventListener('click', send);
   input.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); send(); } });
   /* коли на телефоні виїжджає клавіатура — хмарка й поле піднімаються над нею */
@@ -26301,6 +26304,15 @@ setTimeout(() => checkEventReminder(), 1300);
     return { x, y, k };
   }
   function placeTalk(x, y, k){
+    if (document.activeElement === input){                                                   // друкуємо: поле — одразу над клавіатурою
+      const vs = vis(), w = Math.min(340, k.vw - 2 * MG), h = talk.offsetHeight || 52;
+      talk.style.width = w + 'px';
+      talk.style.left = Math.max(MG, (k.vw - w) / 2) + 'px';
+      talk.style.top = Math.max(vs.t + MG, vs.b - h - 10) + 'px';
+      talk.classList.add('kb');
+      return;
+    }
+    talk.classList.remove('kb');
     const gap = 10, roomL = x - gap - MG, roomR = k.vw - (x + k.w) - gap - MG;
     const toLeft = roomL >= 200 || roomL >= roomR;                                         // поле — з того боку, де більше місця
     const w = Math.max(150, Math.min(300, toLeft ? roomL : roomR));
