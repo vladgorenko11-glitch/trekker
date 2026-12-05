@@ -24890,6 +24890,16 @@ setTimeout(() => checkEventReminder(), 1300);
   const WN_COMP = '<div style="display:flex;justify-content:center"><div style="display:flex;align-items:center;gap:8px;padding:12px 24px 12px 18px;border-radius:999px;background:linear-gradient(180deg,#FFC56E,#FF8A1F);color:#3A1400;font:800 40px Rubik,sans-serif;box-shadow:0 10px 30px rgba(255,130,30,.45)"><span style="font-size:34px">⚡</span>+75</div></div>';
   const WHATS_NEW = [
     {
+      id: '2026-12-05-ai-smart',
+      date: '5 грудня',
+      slides: [
+        { c:'#3FA4FF', emoji:'📚', tag:'НОВЕ', title:'Хмарка знає про книги', text:'Запитай: «на якій я сторінці?», «скільки сторінок прочитав цього місяця?», «коли дочитаю Майстра?». Можна й записати: «прочитав 30 сторінок».' },
+        { c:'#1F78EE', emoji:'📊', tag:'НОВЕ', title:'Відповідає про статистику', text:'Серії, відсоток виконання, найкращий день тижня, настрій, вода, харчування, росток, бейджі — хмарка бере реальні дані застосунку й рахує сама.' },
+        { c:'#6C5CE7', emoji:'🗓️', tag:'НОВЕ', title:'Події й відрахунки', text:'«Що в мене на тижні?», «коли зустріч?», «перенеси подію на пʼятницю», «додай відрахунок до відпустки» — усе керується голосом чи текстом.' },
+        { c:'#00C2A8', emoji:'🧠', tag:'КРАЩЕ', title:'Керує майже всім', text:'Звички, прогрес, нотатки, настрій, їжа, вода, книги, списки, відпустка — хмарка виконує ті самі дії, що й кнопки, тож бали й серії рахуються як завжди.' }
+      ]
+    },
+    {
       id: '2026-12-04-ai-sections',
       date: '4 грудня',
       slides: [
@@ -25220,7 +25230,7 @@ setTimeout(() => checkEventReminder(), 1300);
   }
   #aiSay{
     position:fixed; left:0; top:0; z-index:10060; display:none; cursor:pointer;
-    width:max-content; max-width:min(300px, calc(100vw - 24px)); box-sizing:border-box; padding:11px 15px; border-radius:20px;
+    width:max-content; max-width:min(340px, calc(100vw - 24px)); box-sizing:border-box; padding:11px 15px; border-radius:20px;
     font-size:15px; line-height:1.4; color:var(--text-primary); overflow-wrap:anywhere; word-break:normal; text-wrap:pretty;
     background:var(--bg-elevated); border:1px solid var(--card-border); box-shadow:0 10px 30px rgba(0,0,0,.45);
   }
@@ -25233,6 +25243,7 @@ setTimeout(() => checkEventReminder(), 1300);
     bottom:auto; top:-7px; border:1px solid var(--card-border); border-bottom:0; border-right:0;
     border-bottom-right-radius:0; border-top-left-radius:3px;
   }
+  #aiSay .ln{ white-space:pre-line; }
   #aiSay .ln + .ln{ margin-top:4px; }
   #aiSay .ln.err{ color:var(--danger); }
   #aiSay .dots{ display:inline-flex; gap:5px; padding:4px 2px; }
@@ -25278,7 +25289,7 @@ setTimeout(() => checkEventReminder(), 1300);
 (function(){
   'use strict';
   const ENDPOINT = '/api/gemini';
-  const MAX_STEPS = 6;
+  const MAX_STEPS = 8;
   const WEEKDAYS = ['неділя','понеділок','вівторок','середа','четвер','пʼятниця','субота'];
   const HINTS = ['Додай завдання купити хліб', 'Відміть звичку Спорт', 'Зустріч завтра о 18:00', 'Випив 2 склянки води'];
   let history = [];   // лише текстові репліки (без викликів функцій), останні 20
@@ -25532,6 +25543,486 @@ setTimeout(() => checkEventReminder(), 1300);
       }, required: ['section'] } }
   ];
 
+
+  /* ================= РОЗШИРЕННЯ: читання даних + більше дій ================= */
+  const READ = new Set(['get_habits','get_habit_history','get_stats','get_day','get_books','get_reading_stats','get_events','get_countdowns','get_mood','get_water','get_meals','get_lists','get_tasks','get_sprout','get_badges']);
+  const p2 = n => String(n).padStart(2, '0');
+  const isoOf = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const dKey = d => dayKey(d.getFullYear(), d.getMonth(), d.getDate());
+  const keyIso = k => { try { return isoOf(keyToDate(k)); } catch (e) { return k || null; } };
+  const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  function parseDay(s, def){
+    const t = norm(s);
+    const base = midnight(new Date());
+    if (!t) return def === undefined ? base : def;
+    if (t === 'today' || t === 'сьогодні') return base;
+    if (t === 'yesterday' || t === 'вчора') return new Date(base.getFullYear(), base.getMonth(), base.getDate() - 1);
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : (def === undefined ? base : def);
+  }
+  function dayRange(from, to, defDays, max){
+    const e = parseDay(to, midnight(new Date()));
+    const b = parseDay(from, new Date(e.getFullYear(), e.getMonth(), e.getDate() - (defDays - 1)));
+    const out = [];
+    for (let d = new Date(b); d <= e && out.length < (max || 62); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) out.push(d);
+    return out;
+  }
+  const daysBetween = (a, b) => Math.round((midnight(b) - midnight(a)) / 86400000);
+  const wdName = d => WEEKDAYS[d.getDay()];
+  const bookPool = () => bookshelfBooks.slice();
+  const moodName = n => (typeof MOOD_LABELS !== 'undefined' && MOOD_LABELS[n]) || String(n);
+
+  function bookInfo(b, full){
+    const total = b.totalPages || 0, eff = bookEffPages(b);
+    const tk = bookTodayKey();
+    const o = {
+      title: b.title, author: b.author || null, genre: b.genre || null, year: b.year || null,
+      status: b.status === 'read' ? 'прочитана' : 'читаю',
+      pagesTotal: total || null, pagesRead: eff, pagesLeft: total ? Math.max(0, total - eff) : null,
+      percent: total ? Math.round(eff / total * 100) : null,
+      rating: b.rating || null,
+      started: b.startedAt ? keyIso(b.startedAt) : null, finished: b.finishedAt ? keyIso(b.finishedAt) : null,
+      pagesReadToday: (b.pagesLog || []).filter(e => e.date === tk).reduce((s, e) => s + e.pages, 0)
+    };
+    if (b.startedAt){
+      const end = b.finishedAt ? keyToDate(b.finishedAt) : new Date();
+      const days = Math.max(1, daysBetween(keyToDate(b.startedAt), end) + 1);
+      o.daysReading = days; o.avgPagesPerDay = Math.round(eff / days * 10) / 10;
+      if (b.status !== 'read' && total && eff > 0 && eff < total) o.estimatedDaysToFinish = Math.ceil((total - eff) / Math.max(0.1, eff / days));
+    }
+    if (b.notes) o.notes = full ? String(b.notes).slice(0, 1500) : String(b.notes).slice(0, 120);
+    if (full) o.recentLog = (b.pagesLog || []).slice(-15).map(e => ({ date: keyIso(e.date), pages: e.pages }));
+    return o;
+  }
+
+  function habitInfo(h, full){
+    const o = {
+      name: h.name, goalPerDay: h.goal, frequency: h.frequency === 'weekly' ? 'тижнева' : 'щоденна',
+      streak: computeStreak(h), archived: !!h.archived
+    };
+    if (h.frequency === 'weekly') o.weekdays = (h.weekdays || []).map(i => WEEKDAYS[i]);
+    let due = false; try { due = isDueToday(h); } catch (e) {}
+    o.dueToday = due;
+    if (due){ o.progressToday = h.progress; o.doneToday = h.goal > 0 && h.progress >= h.goal; }
+    const trueKeys = Object.keys(h.days || {}).filter(k => h.days[k] === true);
+    o.totalCompletions = trueKeys.length;
+    if (trueKeys.length) o.lastDone = isoOf(trueKeys.map(keyToDate).sort((a, b) => b - a)[0]);
+    o.created = keyIso(h.createdAt);
+    if (h.reminder) o.reminder = h.reminder;
+    if (full){
+      if (h.frequency !== 'weekly') { try { o.longestStreakEver = longestEverStreak(h); } catch (e) {} }
+      if (h.notes) o.notes = String(h.notes).slice(0, 500);
+      const t0 = midnight(new Date());
+      const wk = [], mo = [];
+      for (let i = 0; i < 7; i++) wk.push(new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - i));
+      for (let d = 1; d <= t0.getDate(); d++) mo.push(new Date(t0.getFullYear(), t0.getMonth(), d));
+      const pct = ds => { const r = calcDueDonePct(ds, [h]); return r.due ? r.pct : null; };
+      o.completionPercent = { week: pct(wk), thisMonth: pct(mo), allTime: pct(statsAllDates()) };
+    }
+    return o;
+  }
+
+  Object.assign(TOOLS, {
+    get_habits(a){
+      if (a.name){
+        const r = pick(habits, a.name, h => h.name); if (r.error) return r;
+        return { habit: habitInfo(r.item, true) };
+      }
+      const list = habits.filter(h => a.include_archived || !h.archived);
+      return { count: list.length, habits: list.map(h => habitInfo(h, false)) };
+    },
+    get_habit_history(a){
+      const r = pick(habits, a.name, h => h.name); if (r.error) return r;
+      const ds = dayRange(a.from, a.to, 30, 92), names = { done: 'виконано', miss: 'пропущено', frozen: 'заморожено' };
+      const days = [];
+      ds.forEach(d => { const s = habitDayStatus(r.item, d); if (s !== 'skip') days.push({ date: isoOf(d), weekday: wdName(d), status: names[s] }); });
+      return { habit: r.item.name, days, done: days.filter(x => x.status === 'виконано').length, missed: days.filter(x => x.status === 'пропущено').length };
+    },
+    get_stats(a){
+      const period = ['week', 'month', 'all'].includes(a.period) ? a.period : 'month';
+      const s = computeHabitsStats(period);
+      const nm2 = x => x ? (x.h ? x.h.name : x.name) : null;
+      return {
+        period: { week: 'останні 7 днів', month: 'поточний місяць', all: 'весь час' }[period],
+        completionPercent: s.periodPct, planned: s.due, done: s.done, missed: s.missed,
+        trendVsPreviousPeriod: s.trendDelta, perfectDays: s.perfectDays, avgDonePerActiveDay: s.avgPerDay,
+        totalCompletions: s.totalCompletions, frozen: s.frozenCount, archivedHabits: s.archivedCount,
+        bestCurrentStreak: s.bestStreak, bestCurrentStreakHabit: nm2(s.bestStreakHabit),
+        recordStreakEver: s.allTimeBestStreak, recordStreakHabit: nm2(s.allTimeBestStreakHabit),
+        mostProductiveWeekday: WEEKDAYS[s.bestWeekdayIdx], mostProductiveWeekdayDone: s.bestWeekdayCount,
+        mostConsistentHabit: s.bestRateHabit ? { name: s.bestRateHabit.h.name, percent: s.bestRateHabit.rate } : null,
+        needsAttentionHabit: s.worstRateHabit ? { name: s.worstRateHabit.h.name, percent: s.worstRateHabit.rate } : null,
+        perHabit: s.rows.map(r => ({ name: r.h.name, planned: r.due, done: r.done, percent: r.pct, streak: r.streak })),
+        topByCompletions: s.perHabitCompletions.slice(0, 8).map(x => ({ name: x.h.name, count: x.count }))
+      };
+    },
+    get_day(a){
+      const d = parseDay(a.date), key = dKey(d), iso = isoOf(d);
+      const nmS = { done: 'виконано', miss: 'пропущено', frozen: 'заморожено' };
+      const hs = [];
+      habits.filter(h => !h.archived).forEach(h => { const s = habitDayStatus(h, d); if (s !== 'skip') hs.push({ name: h.name, status: nmS[s] }); });
+      const isToday = key === todayDateKeyStr();
+      const out = { date: iso, weekday: wdName(d), habits: hs };
+      if (isToday) habitPool().filter(h => isDueToday(h) && !hs.some(x => x.name === h.name)).forEach(h => hs.push({ name: h.name, status: (h.goal > 0 && h.progress >= h.goal) ? 'виконано' : ('в процесі ' + h.progress + '/' + h.goal) }));
+      if (moodLog[key]) out.mood = moodName(moodLog[key]);
+      if (waterLog[key] != null) out.water = { glasses: Math.min(waterLog[key], 99), goal: waterGoal };
+      const meals = mealLog[key]; if (Array.isArray(meals)) out.meals = { сніданок: !!meals[0], обід: !!meals[1], вечеря: !!meals[2] };
+      out.events = calEvents.filter(e => e.date === iso).map(e => ({ title: e.title, time: e.time || null, place: e.place || null }));
+      const pages = [];
+      bookshelfBooks.forEach(b => { const n = (b.pagesLog || []).filter(e => e.date === key).reduce((s, e) => s + e.pages, 0); if (n) pages.push({ book: b.title, pages: n }); });
+      if (pages.length) out.pagesRead = pages;
+      if (isToday) out.tasks = quickTasks.map(t => ({ text: t.text, done: t.done }));
+      else { const ar = taskArchive.filter(t => t.dateKey === key); if (ar.length) out.tasksDone = ar.map(t => t.text); }
+      return out;
+    },
+    get_books(a){
+      let list = bookPool();
+      if (a.status === 'reading') list = list.filter(b => b.status !== 'read');
+      else if (a.status === 'read') list = list.filter(b => b.status === 'read');
+      if (a.query){
+        const q = norm(a.query);
+        list = list.filter(b => norm(b.title).includes(q) || norm(b.author).includes(q) || norm(b.genre).includes(q));
+        if (!list.length) return { error: 'Книг за запитом «' + a.query + '» немає' };
+      }
+      const full = list.length <= 2;
+      return { count: list.length, shelfCapacity: BOOKSHELF_TOTAL_CAPACITY, books: list.slice(0, 40).map(b => bookInfo(b, full)) };
+    },
+    get_reading_stats(a){
+      const per = a.period || 'month', t0 = midnight(new Date());
+      let from, to = t0;
+      if (per === 'today') from = t0;
+      else if (per === 'week') from = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - 6);
+      else if (per === 'year') from = new Date(t0.getFullYear(), 0, 1);
+      else if (per === 'all') from = new Date(2000, 0, 1);
+      else if (per === 'custom'){ from = parseDay(a.from, t0); to = parseDay(a.to, t0); }
+      else from = new Date(t0.getFullYear(), t0.getMonth(), 1);
+      const byDay = {}, byBook = {};
+      let total = 0;
+      bookshelfBooks.forEach(b => (b.pagesLog || []).forEach(e => {
+        const d = keyToDate(e.date); if (d < from || d > to) return;
+        total += e.pages; byDay[isoOf(d)] = (byDay[isoOf(d)] || 0) + e.pages; byBook[b.title] = (byBook[b.title] || 0) + e.pages;
+      }));
+      const days = Object.keys(byDay).sort();
+      let best = null; days.forEach(k => { if (!best || byDay[k] > best.pages) best = { date: k, pages: byDay[k] }; });
+      const span = Math.max(1, daysBetween(per === 'all' && days.length ? new Date(days[0]) : from, to) + 1);
+      const finished = bookshelfBooks.filter(b => b.status === 'read' && b.finishedAt && keyToDate(b.finishedAt) >= from && keyToDate(b.finishedAt) <= to).map(b => b.title);
+      const anyOn = d => bookshelfBooks.some(b => (b.pagesLog || []).some(e => e.date === dKey(d)));
+      let streak = 0, c = new Date(t0); if (!anyOn(c)) c = new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1);
+      while (anyOn(c) && streak < 3650){ streak++; c = new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1); }
+      const o = { period: per, from: isoOf(from), to: isoOf(to), totalPages: total, readingDays: days.length, avgPagesPerDay: Math.round(total / span * 10) / 10, bestDay: best, perBook: byBook, booksFinished: finished, readingStreakDays: streak };
+      if (days.length && days.length <= 31) o.byDay = byDay;
+      return o;
+    },
+    get_events(a){
+      const t0 = midnight(new Date());
+      let list = evSorted(calEvents);
+      if (a.query){
+        const q = norm(a.query);
+        list = list.filter(e => norm(e.title).includes(q) || norm(e.desc).includes(q) || norm(e.place).includes(q));
+      } else {
+        const from = parseDay(a.from, t0), to = parseDay(a.to, new Date(from.getFullYear(), from.getMonth(), from.getDate() + 60));
+        list = list.filter(e => { const d = parseDay(e.date); return d >= from && d <= to; });
+      }
+      return { count: list.length, events: list.slice(0, 40).map(e => {
+        const d = parseDay(e.date);
+        return { title: e.title, date: e.date, weekday: wdName(d), time: e.time || null, place: e.place || null, description: e.desc || null, daysFromToday: daysBetween(t0, d) };
+      }) };
+    },
+    get_countdowns(){
+      const now = Date.now();
+      return { countdowns: countdowns.map(c => {
+        const ms = c.targetAt - now;
+        return { title: c.title, subtitle: c.subtitle || null, target: new Date(c.targetAt).toISOString(), daysLeft: Math.floor(ms / 86400000), hoursLeft: Math.floor((ms % 86400000) / 3600000), passed: ms < 0 };
+      }) };
+    },
+    get_mood(a){
+      const ds = dayRange(a.from, a.to, 30, 92), entries = [], dist = {};
+      let sum = 0;
+      ds.forEach(d => { const v = moodLog[dKey(d)]; if (v){ entries.push({ date: isoOf(d), mood: moodName(v), level: v }); sum += v; dist[moodName(v)] = (dist[moodName(v)] || 0) + 1; } });
+      return { from: isoOf(ds[0]), to: isoOf(ds[ds.length - 1]), entries, average: entries.length ? Math.round(sum / entries.length * 10) / 10 : null, distribution: dist, scale: '1 = дуже погано … 5 = чудово' };
+    },
+    get_water(a){
+      const ds = dayRange(a.from, a.to, 7, 92), goal = waterGoal;
+      const days = ds.map(d => ({ date: isoOf(d), glasses: Math.min(waterLog[dKey(d)] || 0, 99), reachedGoal: waterGoalReachedDays.includes(dKey(d)) }));
+      let streak = 0, c = midnight(new Date());
+      if (!waterGoalReachedDays.includes(dKey(c))) c = new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1);
+      while (waterGoalReachedDays.includes(dKey(c)) && streak < 3650){ streak++; c = new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1); }
+      return { dailyGoal: goal, days, totalDaysGoalReached: waterGoalReachedDays.length, goalStreakDays: streak };
+    },
+    get_meals(a){
+      const ds = dayRange(a.from, a.to, 7, 92);
+      const days = ds.map(d => { const m = getMealDay(dKey(d)); return { date: isoOf(d), сніданок: !!m[0], обід: !!m[1], вечеря: !!m[2] }; });
+      let o = { days };
+      try { o.streakFullDays = computeMealStreak(); o.bestStreak = computeMealBestStreak(); o.weekPercent = computeMealWeekPercent(); o.totalMealsLogged = countTotalMealsLogged(); } catch (e) {}
+      return o;
+    },
+    get_lists(a){
+      if (!a.name) return { lists: lists.map(l => ({ name: l.name, type: l.type, total: l.items.length, done: l.items.filter(i => i.done).length })) };
+      const r = pick(lists, a.name, l => l.name); if (r.error) return r;
+      return { name: r.item.name, total: r.item.items.length, items: r.item.items.slice(0, 80).map(i => {
+        const o = { text: i.text, done: !!i.done };
+        if (i.rating) o.myRating = i.rating; if (i.imdbRating) o.imdbRating = i.imdbRating; if (i.year) o.year = i.year; if (i.genre) o.genre = i.genre;
+        return o;
+      }) };
+    },
+    get_tasks(){
+      return { today: quickTasks.map(t => ({ text: t.text, done: t.done })), archivedRecent: taskArchive.slice(-15).map(t => ({ text: t.text, date: keyIso(t.dateKey) })), archivedTotal: taskArchive.length };
+    },
+    get_sprout(){
+      const st = sproutStageIndex(sprout.points), b = sproutStageBounds(st);
+      let vac = null; try { const v = vacActive(); if (v) vac = { from: keyIso(v.s), to: keyIso(v.e) }; } catch (e) {}
+      return { name: sprout.name, points: sprout.points, level: st + 1, levelStart: b.start, nextLevelAt: b.end, pointsToNextLevel: Math.max(0, b.end - sprout.points), maxLevelEver: (sprout.maxLevelEver || 0) + 1, finishedCycles: (sprout.history || []).length, vacation: vac };
+    },
+    get_badges(a){
+      const all = getBadgesState().filter(b => !b.event);
+      const un = all.filter(b => b.unlocked), lo = all.filter(b => !b.unlocked).sort((x, y) => y.progress / y.threshold - x.progress / x.threshold);
+      const f = b => ({ title: b.title, about: b.subtitle, progress: b.progress, needed: b.threshold });
+      return { unlockedCount: un.length, total: all.length, unlocked: un.map(b => b.title), closestToUnlock: lo.slice(0, 8).map(f) };
+    },
+
+    /* ---- дії ---- */
+    add_habit_progress(a){
+      const r = pick(habitPool(), a.name, h => h.name); if (r.error) return r;
+      const h = r.item;
+      if (!isDueToday(h)) return { error: 'Звичка «' + h.name + '» сьогодні не за розкладом' };
+      const n = Math.max(1, Math.min(50, parseInt(a.times, 10) || 1));
+      let i = 0; while (i++ < n && h.progress < h.goal) bumpHabitProgress(h);
+      renderAll();
+      return { ok: true, msg: h.name + ': ' + h.progress + ' / ' + h.goal };
+    },
+    edit_habit(a){
+      const r = pick(habits, a.name, h => h.name); if (r.error) return r;
+      const h = r.item, ch = [];
+      if (a.new_name){ h.name = String(a.new_name).trim().slice(0, 40) || h.name; ch.push('назва'); }
+      if (a.goal != null){ h.goal = Math.max(1, Math.min(50, parseInt(a.goal, 10) || h.goal)); ch.push('ціль ' + h.goal); }
+      if (a.reminder != null){ h.reminder = /^\d{2}:\d{2}$/.test(a.reminder) ? a.reminder : null; ch.push('нагадування'); }
+      if (a.notes != null){ h.notes = String(a.notes).slice(0, 500); ch.push('нотатка'); }
+      if (a.archived != null){ h.archived = !!a.archived; ch.push(h.archived ? 'в архів' : 'з архіву'); }
+      if (!ch.length) return { error: 'Нічого змінювати' };
+      saveState(); renderAll();
+      return { ok: true, msg: 'Звичка «' + h.name + '»: ' + ch.join(', ') };
+    },
+    edit_event(a){
+      let pool = calEvents; if (a.date) pool = pool.filter(e => e.date === a.date);
+      const r = pick(pool, a.title, e => e.title); if (r.error) return r;
+      const e = r.item;
+      if (a.new_title) e.title = String(a.new_title).trim().slice(0, 80);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(a.new_date || '')) e.date = a.new_date;
+      if (a.new_time != null) e.time = /^\d{2}:\d{2}$/.test(a.new_time) ? a.new_time : '';
+      if (a.place != null) e.place = String(a.place).slice(0, 120);
+      if (a.desc != null) e.desc = String(a.desc).slice(0, 300);
+      saveState(); try { renderListsBody(); } catch (x) {}
+      return { ok: true, msg: 'Подію оновлено: ' + e.title + ', ' + e.date + (e.time ? ' ' + e.time : '') };
+    },
+    delete_event(a){
+      let pool = calEvents; if (a.date) pool = pool.filter(e => e.date === a.date);
+      const r = pick(pool, a.title, e => e.title); if (r.error) return r;
+      const t = r.item.title; deleteCalEvent(r.item.id);
+      return { ok: true, msg: 'Подію видалено: ' + t };
+    },
+    add_countdown(a){
+      const title = String(a.title || '').trim().slice(0, 60); if (!title) return { error: 'Порожня назва' };
+      const ms = new Date(a.datetime).getTime(); if (!Number.isFinite(ms)) return { error: 'Дата має бути у форматі РРРР-ММ-ДДTГГ:ХХ' };
+      countdowns.push({ id: makeCountdownId(), title, subtitle: String(a.subtitle || '').slice(0, 80), targetAt: ms, createdAt: Date.now(), glowColor: COUNTDOWN_COLOR_SWATCHES[0] });
+      saveState(); try { if (listsView.screen === 'countdowns') renderCountdownsDetail(); } catch (e) {}
+      return { ok: true, msg: 'Відрахунок додано: ' + title };
+    },
+    delete_countdown(a){
+      const r = pick(countdowns, a.title, c => c.title); if (r.error) return r;
+      const t = r.item.title; deleteCountdown(r.item.id);
+      return { ok: true, msg: 'Відрахунок видалено: ' + t };
+    },
+    set_mood(a){
+      const lvl = parseInt(a.level, 10); if (!(lvl >= 1 && lvl <= 5)) return { error: 'level має бути 1–5' };
+      const d = parseDay(a.date); if (d > midnight(new Date())) return { error: 'Не можна ставити настрій на майбутнє' };
+      moodLog[dKey(d)] = lvl; saveState();
+      try { if (listsView.screen === 'moodCalendar') renderMoodCalendarDetail(); } catch (e) {}
+      return { ok: true, msg: 'Настрій ' + isoOf(d) + ': ' + moodName(lvl) };
+    },
+    set_meal(a){
+      const idx = { breakfast: 0, lunch: 1, dinner: 2 }[a.meal]; if (idx == null) return { error: 'meal: breakfast | lunch | dinner' };
+      const key = todayDateKeyStr(), arr = getMealDay(key).slice(); arr[idx] = a.done !== false;
+      mealLog[key] = arr;
+      if (arr.every(Boolean)) awardSproutForMealDay(); else revertSproutForMealDay();
+      try { renderMealTracker(); } catch (e) {} saveState();
+      return { ok: true, msg: MEAL_LABELS[idx] + (arr[idx] ? ': відмічено' : ': знято') };
+    },
+    remove_water(a){
+      const tk = todayDateKeyStr(), n = Math.max(1, Math.min(20, parseInt(a.glasses, 10) || 1));
+      waterLog[tk] = Math.max(0, Math.min(waterLog[tk] || 0, waterGoal) - n);
+      if (waterLog[tk] < waterGoal) revertSproutForWaterDay();
+      saveState(); renderWaterWidget();
+      return { ok: true, msg: 'Вода: ' + waterLog[tk] + ' / ' + waterGoal };
+    },
+    set_water_goal(a){
+      const g = Math.max(1, Math.min(20, parseInt(a.glasses, 10) || 0)); if (!g) return { error: 'Вкажи кількість склянок 1–20' };
+      waterGoal = g; saveState(); renderWaterWidget();
+      return { ok: true, msg: 'Ціль води: ' + g };
+    },
+    log_book_pages(a){
+      const r = pick(bookPool(), a.title, b => b.title); if (r.error) return r;
+      const book = r.item, add = parseInt(a.pages, 10), total = book.totalPages || 0;
+      if (!(add > 0)) return { error: 'Кількість сторінок має бути більшою за 0' };
+      if (book.status === 'read') return { error: 'Книга «' + book.title + '» вже прочитана' };
+      const prev = Math.min(book.currentPage || 0, total || 1e9);
+      book.currentPage = total ? Math.min(total, (book.currentPage || 0) + add) : (book.currentPage || 0) + add;
+      let fin = null;
+      if (total > 0 && book.currentPage >= total){ book.status = 'read'; if (!book.finishedAt) book.finishedAt = bookTodayKey(); fin = book; }
+      if (!Array.isArray(book.pagesLog)) book.pagesLog = [];
+      const logged = total ? Math.min(add, total - prev) : add;
+      if (logged > 0) book.pagesLog.push({ date: bookTodayKey(), pages: logged });
+      saveState(); try { pinataEval(); } catch (e) {} try { renderBookScreenAndCard(); } catch (e) {}
+      if (fin) setTimeout(() => { try { showBookFinishedOverlay(fin); } catch (e) {} }, 300);
+      return { ok: true, msg: '«' + book.title + '»: +' + logged + ' стор., тепер ' + book.currentPage + (total ? ' / ' + total : '') + (fin ? ' — книгу дочитано!' : '') };
+    },
+    set_book_page(a){
+      const r = pick(bookPool(), a.title, b => b.title); if (r.error) return r;
+      const book = r.item, total = book.totalPages || 0, np = parseInt(a.page, 10);
+      if (!(np >= 0)) return { error: 'Некоректна сторінка' };
+      const prevEff = bookEffPages(book), target = total ? Math.min(np, total) : np;
+      book.currentPage = target;
+      if (total > 0 && target >= total){ book.status = 'read'; if (!book.finishedAt) book.finishedAt = bookTodayKey(); }
+      bookLogAdjust(book, prevEff, bookEffPages(book), bookTodayKey());
+      saveState(); try { pinataEval(); } catch (e) {} try { renderBookScreenAndCard(); } catch (e) {}
+      return { ok: true, msg: '«' + book.title + '»: сторінка ' + target + (total ? ' / ' + total : '') };
+    },
+    update_book(a){
+      const r = pick(bookPool(), a.title, b => b.title); if (r.error) return r;
+      const b = r.item, ch = [];
+      if (a.rating != null){ const v = Math.max(0, Math.min(5, parseInt(a.rating, 10) || 0)); if (b.status !== 'read' && v) return { error: 'Оцінити можна лише прочитану книгу' }; b.rating = v; ch.push('оцінка ' + v); }
+      if (a.notes != null){ b.notes = String(a.notes).slice(0, 2000); ch.push('нотатка'); }
+      if (a.author != null){ b.author = String(a.author).slice(0, 80); ch.push('автор'); }
+      if (a.genre != null){ b.genre = String(a.genre).slice(0, 40); ch.push('жанр'); }
+      if (a.total_pages != null){ b.totalPages = Math.max(0, parseInt(a.total_pages, 10) || 0); ch.push('сторінок ' + b.totalPages); }
+      let fin = null;
+      if (a.status === 'read' && b.status !== 'read'){ b.status = 'read'; if (!b.startedAt) b.startedAt = bookTodayKey(); b.finishedAt = b.finishedAt || bookTodayKey(); fin = b; ch.push('прочитана'); }
+      else if (a.status === 'reading' && b.status !== 'reading'){ b.status = 'reading'; b.finishedAt = null; b.rating = 0; ch.push('читаю'); }
+      if (!ch.length) return { error: 'Нічого змінювати' };
+      try { normalizeBookPages(b); } catch (e) {}
+      saveState(); try { renderBookScreenAndCard(); } catch (e) {}
+      if (fin) setTimeout(() => { try { showBookFinishedOverlay(fin); } catch (e) {} }, 300);
+      return { ok: true, msg: '«' + b.title + '»: ' + ch.join(', ') };
+    },
+    add_book(a){
+      const title = String(a.title || '').trim().slice(0, 80); if (!title) return { error: 'Порожня назва' };
+      const free = (s, i) => !bookshelfBooks.some(b => b.shelf === s && b.slot === i);
+      let shelf = null, slot = null;
+      outer: for (let s = 0; s < BOOKSHELF_ROW_LAYOUT.length; s++) for (let i = 0; i < BOOKSHELF_ROW_LAYOUT[s].capacity; i++) if (free(s, i)){ shelf = s; slot = i; break outer; }
+      if (shelf === null) return { error: 'Книжкова полиця повністю заповнена' };
+      const total = Math.max(0, parseInt(a.total_pages, 10) || 0), isRead = a.status === 'read';
+      let cur = Math.max(0, parseInt(a.current_page, 10) || 0); if (total && cur > total) cur = total; if (isRead && total) cur = total;
+      const today = bookTodayKey();
+      const book = { id: makeBookId(), pagesLog: [], title, notes: '', author: String(a.author || '').slice(0, 80), genre: String(a.genre || '').slice(0, 40), year: a.year || '',
+        totalPages: total, currentPage: cur, cover: null, glowColor: null, status: isRead ? 'read' : 'reading', rating: 0, color: pickBookColor(), shelf, slot,
+        startedAt: today, finishedAt: isRead ? today : null };
+      if (cur > 0) book.pagesLog.push({ date: today, pages: cur });
+      bookshelfBooks.push(book); saveState();
+      try { if (listsView.screen === 'bookshelf') renderBookScreen(); } catch (e) {}
+      return { ok: true, msg: 'Книгу додано: ' + title };
+    },
+    set_list_item_done(a){
+      const r = pick(lists, a.list_name, l => l.name); if (r.error) return r;
+      const it = pick(r.item.items, a.text, i => i.text); if (it.error) return it;
+      const want = a.done !== false;
+      it.item.done = want; if (want) it.item.doneAt = Date.now(); else delete it.item.doneAt;
+      const rt = parseInt(a.rating, 10); if (want && rt >= 1 && rt <= 5) it.item.rating = rt;
+      saveState(); try { renderListsBody(); } catch (e) {}
+      return { ok: true, msg: (want ? 'Виконано: ' : 'Повернуто: ') + it.item.text };
+    },
+    delete_list_item(a){
+      const r = pick(lists, a.list_name, l => l.name); if (r.error) return r;
+      const it = pick(r.item.items, a.text, i => i.text); if (it.error) return it;
+      const t = it.item.text; deleteListItem(r.item.id, it.item.id);
+      return { ok: true, msg: 'Видалено зі списку: ' + t };
+    },
+    start_vacation(a){
+      if (vacActive()) return { error: 'Режим відпустки вже увімкнений' };
+      const n = Math.max(1, Math.min(60, parseInt(a.days, 10) || 0)); if (!n) return { error: 'Вкажи кількість днів' };
+      vacStart(n); return { ok: true, msg: 'Відпустка на ' + n + ' дн. 🌴' };
+    },
+    end_vacation(){
+      if (!vacActive()) return { error: 'Відпустка не активна' };
+      vacEnd(); return { ok: true, msg: 'Відпустку завершено' };
+    }
+  });
+
+  const N = (description, extra) => Object.assign({ type: 'string', description }, extra || {});
+  const I = description => ({ type: 'integer', description });
+  const PERIOD = 'Діапазон дат від (РРРР-ММ-ДД) і до (РРРР-ММ-ДД); за потреби «today»/«yesterday»';
+  DECLS.push(
+    { name: 'get_habits', description: 'Дані про звички: без name — короткий список усіх (серія, виконання сьогодні), з name — повна картка однієї (рекорд серії, відсотки за тиждень/місяць/весь час, нотатка, нагадування).',
+      parameters: { type: 'object', properties: { name: N('Назва звички'), include_archived: { type: 'boolean' } } } },
+    { name: 'get_habit_history', description: 'Історія звички по днях (виконано / пропущено / заморожено).',
+      parameters: { type: 'object', properties: { name: N('Назва звички'), from: N('РРРР-ММ-ДД'), to: N('РРРР-ММ-ДД'), } , required: ['name'] } },
+    { name: 'get_stats', description: 'Загальна статистика звичок за період: відсоток виконання, ідеальні дні, найкраща серія, рекорди, найпродуктивніший день тижня, найстабільніша звичка, та якій потрібна увага, розбивка по кожній звичці.',
+      parameters: { type: 'object', properties: { period: N('week | month | all', { enum: ['week', 'month', 'all'] }) } } },
+    { name: 'get_day', description: 'Усе про конкретний день: звички, настрій, вода, їжа, події, прочитані сторінки, завдання. Без date — сьогодні.',
+      parameters: { type: 'object', properties: { date: N('РРРР-ММ-ДД, today чи yesterday') } } },
+    { name: 'get_books', description: 'Книги з книжкової полиці: назва, автор, сторінки (всього / прочитано / залишилось), відсоток, оцінка, дати початку й кінця, швидкість читання, нотатки.',
+      parameters: { type: 'object', properties: { status: N('reading | read', { enum: ['reading', 'read'] }), query: N('Частина назви, автора чи жанру') } } },
+    { name: 'get_reading_stats', description: 'Статистика читання: скільки сторінок прочитано за період, по днях, по книгах, найкращий день, серія днів читання, скільки книг дочитано.',
+      parameters: { type: 'object', properties: { period: N('today | week | month | year | all | custom', { enum: ['today', 'week', 'month', 'year', 'all', 'custom'] }), from: N('Для custom'), to: N('Для custom') } } },
+    { name: 'get_events', description: 'Події календаря. За замовчуванням — найближчі 60 днів. З query шукає за назвою/описом/місцем у всіх датах.',
+      parameters: { type: 'object', properties: { from: N('РРРР-ММ-ДД'), to: N('РРРР-ММ-ДД'), query: N('Пошуковий текст') } } },
+    { name: 'get_countdowns', description: 'Відрахунки до подій: скільки днів і годин лишилось.', parameters: { type: 'object', properties: {} } },
+    { name: 'get_mood', description: 'Настрій по днях за період (за замовчуванням 30 днів), середній, розподіл.',
+      parameters: { type: 'object', properties: { from: N('РРРР-ММ-ДД'), to: N('РРРР-ММ-ДД') } } },
+    { name: 'get_water', description: 'Вода: склянки по днях (за замовчуванням 7 днів), ціль, серія днів з виконаною ціллю.',
+      parameters: { type: 'object', properties: { from: N('РРРР-ММ-ДД'), to: N('РРРР-ММ-ДД') } } },
+    { name: 'get_meals', description: 'Харчування: сніданок/обід/вечеря по днях (за замовчуванням 7 днів), серія, відсоток за тиждень.',
+      parameters: { type: 'object', properties: { from: N('РРРР-ММ-ДД'), to: N('РРРР-ММ-ДД') } } },
+    { name: 'get_lists', description: 'Власні списки: без name — перелік списків із підсумками, з name — усі пункти списку (оцінки, рейтинг IMDb).',
+      parameters: { type: 'object', properties: { name: N('Назва списку') } } },
+    { name: 'get_tasks', description: 'Завдання на сьогодні та архів виконаних.', parameters: { type: 'object', properties: {} } },
+    { name: 'get_sprout', description: 'Росток: бали, рівень, скільки до наступного рівня, відпустка.', parameters: { type: 'object', properties: {} } },
+    { name: 'get_badges', description: 'Бейджі: скільки відкрито, які відкриті, які найближчі до відкриття.', parameters: { type: 'object', properties: {} } },
+
+    { name: 'add_habit_progress', description: 'Збільшує сьогоднішній прогрес звички на times разів (для звичок із ціллю більше 1 на день).',
+      parameters: { type: 'object', properties: { name: N('Назва звички'), times: I('Скільки разів, за замовчуванням 1') }, required: ['name'] } },
+    { name: 'edit_habit', description: 'Змінює звичку: назва, ціль на день, нагадування (HH:MM або порожньо щоб прибрати), нотатка, архів (archived=true/false).',
+      parameters: { type: 'object', properties: { name: N('Поточна назва'), new_name: N('Нова назва'), goal: I('Нова ціль на день'), reminder: N('HH:MM або порожній рядок'), notes: N('Нотатка'), archived: { type: 'boolean' } }, required: ['name'] } },
+    { name: 'edit_event', description: 'Змінює подію календаря (назва, дата, час, місце, опис).',
+      parameters: { type: 'object', properties: { title: N('Поточна назва події'), date: N('Поточна дата РРРР-ММ-ДД, якщо назва неоднозначна'), new_title: N(''), new_date: N('РРРР-ММ-ДД'), new_time: N('HH:MM або порожньо'), place: N(''), desc: N('') }, required: ['title'] } },
+    { name: 'delete_event', description: 'Видаляє подію календаря. Лише коли користувач прямо про це просить.',
+      parameters: { type: 'object', properties: { title: N('Назва події'), date: N('Дата РРРР-ММ-ДД, якщо потрібно уточнити') }, required: ['title'] } },
+    { name: 'add_countdown', description: 'Додає відрахунок до події.',
+      parameters: { type: 'object', properties: { title: N('Назва'), subtitle: N('Підпис'), datetime: N('Локальні дата й час РРРР-ММ-ДДTГГ:ХХ') }, required: ['title', 'datetime'] } },
+    { name: 'delete_countdown', description: 'Видаляє відрахунок.', parameters: { type: 'object', properties: { title: N('Назва відрахунку') }, required: ['title'] } },
+    { name: 'set_mood', description: 'Ставить настрій дня від 1 (дуже погано) до 5 (чудово). Без date — сьогодні.',
+      parameters: { type: 'object', properties: { level: I('1–5'), date: N('РРРР-ММ-ДД') }, required: ['level'] } },
+    { name: 'set_meal', description: 'Відмічає або знімає прийом їжі сьогодні.',
+      parameters: { type: 'object', properties: { meal: N('breakfast | lunch | dinner', { enum: ['breakfast', 'lunch', 'dinner'] }), done: { type: 'boolean' } }, required: ['meal'] } },
+    { name: 'remove_water', description: 'Знімає випиті склянки води (виправлення помилки).', parameters: { type: 'object', properties: { glasses: I('Кількість, за замовчуванням 1') } } },
+    { name: 'set_water_goal', description: 'Змінює денну ціль води (1–20 склянок).', parameters: { type: 'object', properties: { glasses: I('Ціль') }, required: ['glasses'] } },
+    { name: 'log_book_pages', description: 'Додає прочитані сторінки до книги (як кнопка швидкого запису).',
+      parameters: { type: 'object', properties: { title: N('Назва книги'), pages: I('Скільки сторінок прочитано') }, required: ['title', 'pages'] } },
+    { name: 'set_book_page', description: 'Ставить, на якій сторінці користувач зараз у книзі (абсолютне число).',
+      parameters: { type: 'object', properties: { title: N('Назва книги'), page: I('Номер сторінки') }, required: ['title', 'page'] } },
+    { name: 'update_book', description: 'Змінює книгу: статус (reading/read), оцінка 0–5 (лише прочитана), нотатка, автор, жанр, кількість сторінок.',
+      parameters: { type: 'object', properties: { title: N('Назва книги'), status: N('reading | read', { enum: ['reading', 'read'] }), rating: I('0–5'), notes: N(''), author: N(''), genre: N(''), total_pages: I('') }, required: ['title'] } },
+    { name: 'add_book', description: 'Додає книгу на полицю.',
+      parameters: { type: 'object', properties: { title: N('Назва'), author: N(''), genre: N(''), total_pages: I(''), current_page: I('На якій сторінці зараз'), status: N('reading | read', { enum: ['reading', 'read'] }) }, required: ['title'] } },
+    { name: 'set_list_item_done', description: 'Відмічає пункт власного списку виконаним/переглянутим (done=true) чи повертає назад; можна додати оцінку 1–5.',
+      parameters: { type: 'object', properties: { list_name: N('Назва списку'), text: N('Пункт'), done: { type: 'boolean' }, rating: I('1–5') }, required: ['list_name', 'text'] } },
+    { name: 'delete_list_item', description: 'Видаляє пункт зі списку. Лише за прямим проханням.',
+      parameters: { type: 'object', properties: { list_name: N('Назва списку'), text: N('Пункт') }, required: ['list_name', 'text'] } },
+    { name: 'start_vacation', description: 'Вмикає режим відпустки на кілька днів (стріки не згорають).', parameters: { type: 'object', properties: { days: I('1–60') }, required: ['days'] } },
+    { name: 'end_vacation', description: 'Завершує режим відпустки.', parameters: { type: 'object', properties: {} } }
+  );
+  DECLS.forEach(d => { if (d.parameters && d.parameters.properties) Object.keys(d.parameters.properties).forEach(k => { if (d.parameters.properties[k].description === '') delete d.parameters.properties[k].description; }); });
+
+  function snapshotX(){
+    const tk = todayDateKeyStr(), t0 = midnight(new Date()), s = {};
+    try { s.reading = bookshelfBooks.filter(b => b.status !== 'read').slice(0, 6).map(b => ({ title: b.title, page: bookEffPages(b), of: b.totalPages || null })); s.booksRead = bookshelfBooks.filter(b => b.status === 'read').length; } catch (e) {}
+    try { const lim = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + 7); s.eventsNext7Days = evSorted(calEvents).filter(e => { const d = parseDay(e.date); return d >= t0 && d <= lim; }).slice(0, 8).map(e => e.date + (e.time ? ' ' + e.time : '') + ' ' + e.title); } catch (e) {}
+    try { const m = getMealDay(tk); s.mealsToday = { сніданок: !!m[0], обід: !!m[1], вечеря: !!m[2] }; } catch (e) {}
+    try { s.moodToday = moodLog[tk] ? moodName(moodLog[tk]) : null; } catch (e) {}
+    try { const st = sproutStageIndex(sprout.points); s.sprout = { level: st + 1, points: sprout.points }; } catch (e) {}
+    try { s.vacation = !!vacActive(); } catch (e) {}
+    try { s.countdowns = countdowns.slice(0, 5).map(c => c.title + ' (' + Math.floor((c.targetAt - Date.now()) / 86400000) + ' дн.)'); } catch (e) {}
+    return s;
+  }
+
   /* ---------- контекст для моделі ---------- */
   function buildSystem(){
     const d = new Date();
@@ -25546,7 +26037,9 @@ setTimeout(() => checkEventReminder(), 1300);
     };
     return [
       'Ти — помічник усередині застосунку-трекера звичок. Керуєш застосунком лише через надані функції.',
-      'Відповідай українською, коротко (1–2 речення), без markdown.',
+      'Відповідай українською, без markdown (без **, #, списків із зірочками). На команди — 1–2 речення. На запитання про дані — повна, але стисла відповідь: до 6 коротких рядків, конкретні числа й назви.',
+      'Для будь-якого запитання про дані (книги й сторінки, події, статистика, серії, настрій, вода, їжа, списки, росток, бейджі, історія за дату) спершу виклич відповідну функцію get_* — не вгадуй і не вигадуй чисел. Можна викликати кілька функцій поспіль. Короткий знімок нижче — лише для швидких відповідей про сьогодні.',
+      'Обчислення (скільки сторінок лишилось, за скільки днів дочитає, порівняння періодів) роби з даних функцій і пояснюй коротко. Якщо даних немає — так і скажи.',
       'Сьогодні ' + evTodayKey() + ' (' + WEEKDAYS[d.getDay()] + '), зараз ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '. Відносні дати («завтра», «у пʼятницю») обчислюй від сьогодні.',
       'Правила:',
       '- Разова справа на сьогодні → add_task. Справа з конкретною датою чи часом → add_event. Те, що треба повторювати регулярно → create_habit.',
@@ -25555,7 +26048,9 @@ setTimeout(() => checkEventReminder(), 1300);
       '- Якщо назва неоднозначна — постав одне коротке уточнювальне питання замість вгадування.',
       '- Не стверджуй, що щось зроблено, поки функція не повернула ok. Якщо функція повернула error — поясни причину.',
       '- Якщо просять те, чого немає у функціях, скажи про це прямо.',
-      'Стан застосунку зараз: ' + JSON.stringify(snap)
+      '- Видаляй щось (подію, відрахунок, пункт списку) лише коли користувач прямо про це просить.',
+      '- Прочитані сторінки → log_book_pages; «я на сторінці N» → set_book_page; дочитав / оцінка книги → update_book.',
+      'Стан застосунку зараз: ' + JSON.stringify(Object.assign(snap, snapshotX()))
     ].join('\n');
   }
 
@@ -25600,22 +26095,25 @@ setTimeout(() => checkEventReminder(), 1300);
         return reply;
       }
       const responses = [];
-      let allOk = true;
+      let allOk = true, hasRead = false;
       const done = [];
       for (const p of calls){
         const fc = p.functionCall;
         let out;
         try { out = TOOLS[fc.name] ? TOOLS[fc.name](fc.args || {}) : { error: 'Невідома функція ' + fc.name }; }
         catch (e) { out = { error: String((e && e.message) || e) }; }
-        addAct(out.msg || out.error || 'Готово', !!out.error);
-        if (out.error) allOk = false; else done.push(out.msg || 'Готово');
+        const isRead = READ.has(fc.name);
+        if (isRead && !out.error) hasRead = true;
+        if (!isRead || out.error) addAct(out.msg || out.error || 'Готово', !!out.error);
+        if (out.error) allOk = false; else if (!isRead) done.push(out.msg || 'Готово');
+        try { if (JSON.stringify(out).length > 24000) out = { error: 'Забагато даних — звузь період або уточни назву' }; } catch (e) {}
         const fr = { name: fc.name, response: out };
         if (fc.id) fr.id = fc.id;
         responses.push({ functionResponse: fr });
       }
       // Усе вдалося — другий запит до моделі лише для «Готово» не потрібен (економить кілька секунд).
       // Якщо була помилка — віддаємо її моделі, щоб вона пояснила або перепитала.
-      if (allOk){
+      if (allOk && !hasRead){
         history.push(userMsg, { role: 'model', parts: [{ text: done.join('; ') }] });
         if (history.length > 20) history = history.slice(-20);
         return '';
@@ -25718,14 +26216,14 @@ setTimeout(() => checkEventReminder(), 1300);
     closeInput();            // поле зникає…
     wake(); showThinking();  // …а хмарка «думає»
     let reply = '', failed = '';
-    try { reply = await runTurn(text); } catch (e) { failed = e.message || 'Щось пішло не так'; }
+    try { reply = (await runTurn(text)).replace(/\*\*|__|^#+\s*/gm, ''); } catch (e) { failed = e.message || 'Щось пішло не так'; }
     busy = false;
     const parts = acts.slice();
     if (failed) parts.push({ text: '⚠️ ' + failed, err: true });
     else if (reply) parts.push({ text: reply });
     if (!parts.length) parts.push({ text: 'Готово.' });
     const chars = parts.reduce((n, pt) => n + pt.text.length, 0);
-    const ms = Math.min(12000, 3500 + chars * 45) + (parts.some(pt => pt.err) ? 2500 : 0);
+    const ms = Math.min(24000, 4000 + chars * 55) + (parts.some(pt => pt.err) ? 2500 : 0);
     showSay(parts, ms);
     if (!failed && !parts.some(pt => pt.err)) setMood(fabMc, 'happy');   // успіх — хмарка радіє
     if (!failed && /\?\s*$/.test(reply)){ clearTimeout(sayT); openInput(true); }   // хмарка перепитала — поле з'являється знову
