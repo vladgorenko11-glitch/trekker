@@ -924,6 +924,8 @@
   .claw-col-seg:active { transform: scale(0.94); }
   .claw-col-seg.on { cursor: default; color: #fff; background: rgba(214,79,224,.22); border-color: rgba(214,79,224,.6); }
   .claw-col-seg[data-col="lego"].on { background: rgba(230,50,40,.26); border-color: rgba(255,90,70,.7); }
+  .claw-col-seg.locked { color: rgba(255,255,255,.4); }
+  .claw-col-seg svg.lk { width: 10px; height: 10px; margin: -1px 3px 0 0; vertical-align: middle; }
   .claw-col-seg.fresh::after { content: ''; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%;
     background: #ff3b30; border: 2px solid #0c0c15; box-sizing: content-box; }
   .claw-stage.lego {
@@ -22035,6 +22037,8 @@ function clawCoinDrop(id, done) {
 
 function clawStart() {
   if (clawBusy || !clawE) return;
+  // Колекцію брендів зібрано повністю — цей автомат більше не крутиться (архів лишається)
+  if (CLAW_COL.id === 'keys' && clawMainDone()) { clawNote('Усі бренди зібрано — автомат більше не крутиться'); return; }
   if (clawTokAvail() < 1) { clawTokDeny(); return; }
   clawBusy = true;
   clawE.hot.classList.add('busy');
@@ -22210,6 +22214,15 @@ const CLAW_COLS = {
           archTitle: 'Архів фігурок', newTxt: 'Нова фігурка!', dupTxt: 'Фігурка повторно!', noun2: 'Фігурок' }
 };
 const CLAW_COL_KEY = 'claw-col-v1', CLAW_LEGO_SEEN_KEY = 'claw-lego-seen-v1';
+/* LEGO-автомат відкривається через 4 дні (з 10 грудня 2026) — до того на вкладці замок */
+const CLAW_LEGO_UNLOCK = +new Date(2026, 11, 10, 0, 0, 0);
+function clawLegoLocked() { return Date.now() < CLAW_LEGO_UNLOCK; }
+function clawLegoUnlockTxt() { try { return new Date(CLAW_LEGO_UNLOCK).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }); } catch (e) { return '10 грудня'; } }
+function clawNote(txt) {
+  const ts = document.getElementById('clawTokToast'); if (!ts) return;
+  ts.textContent = txt; ts.classList.add('on'); clearTimeout(clawTokToastT); clawTokToastT = setTimeout(() => ts.classList.remove('on'), 2400);
+  if (navigator.vibrate) { try { navigator.vibrate([20, 40, 20]); } catch (e) {} }
+}
 let CLAW_COL = CLAW_COLS.keys;
 function clawColApply(id) {
   const c = CLAW_COLS[id] || CLAW_COLS.keys;
@@ -22226,9 +22239,11 @@ function clawColBtnRender() {
   const seen = (() => { try { return localStorage.getItem(CLAW_LEGO_SEEN_KEY) === '1'; } catch (e) { return true; } })();
   b.querySelectorAll('.claw-col-seg').forEach(s => {
     const id = s.dataset.col, on = CLAW_COL.id === id;
-    s.textContent = CLAW_COLS[id].label;
+    const lk = id === 'lego' && clawLegoLocked();
+    s.innerHTML = (lk ? '<svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>' : '') + CLAW_COLS[id].label;
     s.classList.toggle('on', on);
-    s.classList.toggle('fresh', id === 'lego' && !seen);
+    s.classList.toggle('locked', lk);
+    s.classList.toggle('fresh', id === 'lego' && !seen && !lk);
     s.setAttribute('aria-pressed', on ? 'true' : 'false');
     s.setAttribute('aria-label', 'Колекція «' + CLAW_COLS[id].label + '»');
   });
@@ -22236,6 +22251,7 @@ function clawColBtnRender() {
 function clawColSwitch(next) {
   if (clawBusy) return;                           // під час запуску автомата не перемикаємо
   if (!CLAW_COLS[next] || next === CLAW_COL.id) return;
+  if (next === 'lego' && clawLegoLocked()) { clawNote('LEGO відкриється ' + clawLegoUnlockTxt()); return; }
   if (next === 'lego') { try { localStorage.setItem(CLAW_LEGO_SEEN_KEY, '1'); } catch (e) {} }
   clawArchClose(); clawResetAll();
   clawColApply(next);
@@ -22246,7 +22262,7 @@ function clawColSwitch(next) {
   if (st && st.animate) { try { st.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); } catch (e) {} }
   if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
 }
-try { const sv = localStorage.getItem(CLAW_COL_KEY); if (sv && CLAW_COLS[sv] && sv !== 'keys') clawColApply(sv); } catch (e) {}
+try { const sv = localStorage.getItem(CLAW_COL_KEY); if (sv && CLAW_COLS[sv] && sv !== 'keys' && !(sv === 'lego' && clawLegoLocked())) clawColApply(sv); } catch (e) {}
 
 function openClawOverlay() {
   renderClawOverlay();
