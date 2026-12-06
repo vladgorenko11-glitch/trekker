@@ -5697,24 +5697,78 @@ html.xm-theme .hws-nav { background: rgba(255,255,255,0.16); }
 
   .activity-app .activity-mini-card { border-radius: 20px; }
   .activity-app .activity-mini-icon {
-    width: 34px; height: 34px;
-    border-radius: 11px;
+    width: 44px; height: 44px;
     display: flex; align-items: center; justify-content: center;
-    margin-bottom: 2px;
-    border: 1px solid rgba(255,255,255,0.18);
+    margin: -2px 0 0;
+    background: none; border: none; border-radius: 0;
+    filter: drop-shadow(0 6px 8px rgba(0,0,0,0.28));
+    transition: transform .2s ease;
   }
-  .activity-app .activity-mini-card:nth-child(1) .activity-mini-icon {
-    background: radial-gradient(120% 120% at 30% 20%, rgba(140,123,255,0.40), rgba(140,123,255,0.12));
+  .activity-app .activity-mini-icon svg { display: block; overflow: visible; }
+  .activity-app .activity-mini-card:active .activity-mini-icon { transform: scale(1.08) rotate(-4deg); }
+
+  /* ---------- Банер погоди (glassmorphism) ---------- */
+  .activity-app .activity-weather-widget.wb {
+    --wb-a: #B7C6E6; --wb-b: #7088BE; --wb-dot: #4A66A8;
+    position: relative; flex: 1 1 0; min-width: 0; width: auto; box-sizing: border-box;
+    margin-top: 14px; padding: 0; min-height: 108px;
+    display: block; overflow: visible; gap: 0;
+    background: none; border: none; box-shadow: none; border-radius: 26px;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
   }
-  .activity-app .activity-mini-card:nth-child(2) .activity-mini-icon {
-    background: radial-gradient(120% 120% at 30% 20%, rgba(255,154,61,0.40), rgba(255,154,61,0.12));
+  .activity-app .activity-weather-widget.wb.wb-empty { margin-top: 14px; }
+  .wb-bg {
+    position: absolute; inset: 0; border-radius: 26px; overflow: hidden;
+    background: linear-gradient(100deg, var(--wb-a), var(--wb-b));
+    box-shadow: 0 14px 28px -14px var(--wb-b), inset 0 1px 0 rgba(255,255,255,0.5);
   }
-  .activity-app .activity-mini-card:nth-child(3) .activity-mini-icon {
-    background: radial-gradient(120% 120% at 30% 20%, rgba(56,189,248,0.40), rgba(56,189,248,0.12));
+  .wb-bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0) 55%);
   }
-  .activity-app .activity-mini-card:nth-child(4) .activity-mini-icon {
-    background: radial-gradient(120% 120% at 30% 20%, rgba(51,209,122,0.40), rgba(51,209,122,0.12));
+  .wb-dots { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .wb-dots i {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--wb-dot) 55%, #fff), var(--wb-dot));
+    opacity: 0.85;
   }
+  .wb-dots i:nth-child(1) { width: 14px; height: 14px; left: 48%; top: -7px; }
+  .wb-dots i:nth-child(2) { width: 14px; height: 14px; right: 5%; top: -6px; }
+  .wb-dots i:nth-child(3) { width: 16px; height: 16px; right: 14%; bottom: -7px; }
+  .wb-dots i:nth-child(4) { width: 22px; height: 22px; left: -7px; bottom: -8px; }
+  .wb-dots i:nth-child(5) { width: 10px; height: 10px; left: 52%; bottom: 9px; opacity: 0.6; }
+  .wb-dots i:nth-child(6) { width: 8px; height: 8px; right: 30%; top: 22px; opacity: 0.55; }
+  .wb-art {
+    position: absolute; left: -8px; top: -16px; width: 82px; height: 71px; z-index: 2;
+    filter: drop-shadow(0 8px 12px rgba(20,30,70,0.22));
+    animation: wbFloat 5s ease-in-out infinite;
+  }
+  .wb-art svg { display: block; overflow: visible; }
+  @keyframes wbFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .wb-art { animation: none; } }
+  .wb-body {
+    position: relative; z-index: 3; box-sizing: border-box; min-height: 108px;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0;
+    padding: 10px 10px 11px 12px;
+  }
+  .wb-body > * { max-width: 100%; }
+  .wb-empty .wb-body { justify-content: center; padding: 12px 14px; }
+  .wb-temp {
+    flex: 0 0 auto; position: relative;
+    font-family: 'Rubik', sans-serif; font-size: 34px; font-weight: 800; line-height: 1; align-self: flex-end;
+    letter-spacing: -1px; color: #fff; text-shadow: 0 2px 12px rgba(20,40,100,0.25);
+  }
+  .wb-deg {
+    display: inline-block; width: 6px; height: 6px; border: 2px solid #fff; border-radius: 50%;
+    vertical-align: top; margin: 3px 0 0 2px; box-sizing: content-box;
+  }
+  .wb-info { min-width: 0; width: 100%; margin-top: 3px; }
+  .wb-cond {
+    font-family: 'Rubik', sans-serif; font-size: 14px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: #fff; text-shadow: 0 2px 10px rgba(20,40,100,0.25);
+  }
+  .wb-cond-sm { font-size: 13px; font-weight: 600; }
+  .wb-sub { font-size: 10px; line-height: 1.35; color: rgba(255,255,255,0.94); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(20,40,100,0.25); }
 
   /* ---------- Щоденний бонус ростка (готовий банер + інтерактивні шари) ---------- */
   .db-overlay { align-items: center; flex-direction: column; justify-content: center; padding: 16px; z-index: 70; background: rgba(2,10,6,0.82); }
@@ -18290,9 +18344,9 @@ function renderActivityCenter(){
       </div>
       <div class="activity-quote-row">
         <div class="activity-quote-widget" id="activityQuoteWidget"></div>
-        <div class="activity-weather-widget" id="activityWeatherWidget">
-          <div class="activity-weather-icon">🌡</div>
-          <div class="activity-weather-cond activity-weather-fallback">Визначаємо погоду…</div>
+        <div class="activity-weather-widget wb wb-empty" id="activityWeatherWidget">
+          <div class="wb-bg"></div>
+          <div class="wb-body"><div class="wb-cond wb-cond-sm">Визначаємо погоду…</div></div>
         </div>
       </div>
       <div class="activity-water-widget" id="activityWaterWidget">
@@ -18320,22 +18374,22 @@ function renderActivityCenter(){
       </div>
       <div class="activity-mini-row">
         <div class="activity-mini-card" id="miniStopwatchCard">
-          <div class="activity-mini-icon">⏱</div>
+          <div class="activity-mini-icon"><svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="mb1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFA94D"/><stop offset="1" stop-color="#F2641D"/></linearGradient><linearGradient id="mf1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC08A" stop-opacity=".95"/><stop offset=".55" stop-color="#FFC08A" stop-opacity=".55"/><stop offset="1" stop-color="#FF9A5C" stop-opacity=".18"/></linearGradient><linearGradient id="ms1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs><rect x="21" y="5" width="9" height="4.5" rx="2.2" fill="url(#mb1)"/><circle cx="21" cy="23" r="15" fill="url(#mb1)"/><circle cx="28" cy="29" r="14.5" fill="url(#mf1)" stroke="url(#ms1)" stroke-width="1.2"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".95"><path d="M28 22v7l4.5 3"/></g></svg></div>
           <div class="activity-mini-value" id="miniStopwatchValue">00:00</div>
           <div class="activity-mini-label">Секундомір</div>
         </div>
         <div class="activity-mini-card" id="miniNotesCard">
-          <div class="activity-mini-icon">📝</div>
+          <div class="activity-mini-icon"><svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="mb2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B07CFF"/><stop offset="1" stop-color="#7B4DEB"/></linearGradient><linearGradient id="mf2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9A8FF" stop-opacity=".95"/><stop offset=".55" stop-color="#C9A8FF" stop-opacity=".55"/><stop offset="1" stop-color="#A57BFF" stop-opacity=".18"/></linearGradient><linearGradient id="ms2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs><rect x="5" y="6" width="26" height="32" rx="8" fill="url(#mb2)" transform="rotate(-9 18 22)"/><rect x="14" y="11" width="27" height="32" rx="8" fill="url(#mf2)" stroke="url(#ms2)" stroke-width="1.2"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".95"><path d="M21 25h13M21 32h8"/></g></svg></div>
           <div class="activity-mini-value" id="miniNotesValue">Порожньо</div>
           <div class="activity-mini-label">Нотатка</div>
         </div>
         <div class="activity-mini-card" id="miniCounterCard">
-          <div class="activity-mini-icon">🔢</div>
+          <div class="activity-mini-icon"><svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="mb3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FB3FF"/><stop offset="1" stop-color="#2563EB"/></linearGradient><linearGradient id="mf3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9AD2FF" stop-opacity=".95"/><stop offset=".55" stop-color="#9AD2FF" stop-opacity=".55"/><stop offset="1" stop-color="#5AA9FF" stop-opacity=".18"/></linearGradient><linearGradient id="ms3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs><rect x="5" y="7" width="26" height="28" rx="9" fill="url(#mb3)" transform="rotate(-10 18 21)"/><rect x="13" y="13" width="29" height="29" rx="9" fill="url(#mf3)" stroke="url(#ms3)" stroke-width="1.2"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".95"><path d="M27.5 21.5v14M20.5 28.5h14"/></g></svg></div>
           <div class="activity-mini-value" id="miniCounterValue">0</div>
           <div class="activity-mini-label">Лічильник</div>
         </div>
         <div class="activity-mini-card" id="miniBreathCard">
-          <div class="activity-mini-icon">🌬</div>
+          <div class="activity-mini-icon"><svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="mb4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ADE80"/><stop offset="1" stop-color="#16A34A"/></linearGradient><linearGradient id="mf4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9BF0B5" stop-opacity=".95"/><stop offset=".55" stop-color="#9BF0B5" stop-opacity=".55"/><stop offset="1" stop-color="#4ADE80" stop-opacity=".18"/></linearGradient><linearGradient id="ms4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs><circle cx="19" cy="21" r="14" fill="url(#mb4)"/><circle cx="28" cy="28" r="15" fill="url(#mf4)" stroke="url(#ms4)" stroke-width="1.2"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".95"><path d="M19.5 26h13.5a3.5 3.5 0 1 0-3.5-3.5M19.5 32.5h9a3 3 0 1 1-3 3"/></g></svg></div>
           <div class="activity-mini-value">Вправа</div>
           <div class="activity-mini-label">Дихання</div>
         </div>
@@ -18747,15 +18801,86 @@ async function reverseGeocodeCity(lat, lon){
   return json.city || json.locality || json.principalSubdivision || null;
 }
 
+/* ---------- Банер погоди (скляні іконки + кольорові теми під кожен тип погоди) ---------- */
+const WB_THEMES = {
+  clear:       ['#BDF4FF', '#4FA6FF', '#1E90FF'],
+  night:       ['#5B6CD6', '#1F2A6B', '#3B4BC0'],
+  partly:      ['#A8F0FF', '#5AA8FF', '#1E90FF'],
+  partlynight: ['#6676DA', '#26337C', '#3B4BC0'],
+  overcast:    ['#D3DCF0', '#8FA6D6', '#5C7BC0'],
+  fog:         ['#E1E6F0', '#9AA7C2', '#7C8BAD'],
+  drizzle:     ['#C4D0EA', '#7F97C8', '#4A66A8'],
+  rain:        ['#B6C4E4', '#6F89BC', '#4A66A8'],
+  heavyrain:   ['#9FB0D6', '#586DA6', '#3A4F92'],
+  freezing:    ['#D6F4FF', '#86C4F2', '#4FB3F0'],
+  snow:        ['#DDF7FF', '#8BCBF5', '#4FB3F0'],
+  heavysnow:   ['#C9EEFF', '#6DB4EE', '#3F9CE6'],
+  thunder:     ['#D2B8F5', '#A57BF0', '#8A52E0'],
+};
+function weatherKind(code, isDay){
+  if (code === 0) return isDay ? 'clear' : 'night';
+  if (code === 1 || code === 2) return isDay ? 'partly' : 'partlynight';
+  if (code === 3) return 'overcast';
+  if (code === 45 || code === 48) return 'fog';
+  if ([51, 53, 55, 61, 80].includes(code)) return 'drizzle';
+  if ([63, 81].includes(code)) return 'rain';
+  if ([65, 82].includes(code)) return 'heavyrain';
+  if ([56, 57, 66, 67].includes(code)) return 'freezing';
+  if ([71, 73, 77, 85].includes(code)) return 'snow';
+  if ([75, 86].includes(code)) return 'heavysnow';
+  if ([95, 96, 99].includes(code)) return 'thunder';
+  return 'partly';
+}
+let wbUid = 0;
+function weatherArt(kind){
+  const u = 'wb' + (++wbUid);
+  const defs = `<defs>
+    <linearGradient id="${u}g" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".6" stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="${u}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+    <linearGradient id="${u}u" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFD21A"/><stop offset="1" stop-color="#FF8200"/></linearGradient>
+    <linearGradient id="${u}m" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFF3A8"/><stop offset="1" stop-color="#FFB300"/></linearGradient>
+    <linearGradient id="${u}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5BE8FF"/><stop offset="1" stop-color="#1F7BFF"/></linearGradient>
+    <linearGradient id="${u}b" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FFCB05"/><stop offset="1" stop-color="#FF6F00"/></linearGradient>
+    <linearGradient id="${u}o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ACBFF"/><stop offset="1" stop-color="#3F86F2"/></linearGradient>
+  </defs>`;
+  const CP = 'M22 60C10 60 4 51 6 42C8 33 17 29 24 31C26 18 38 10 50 12C62 10 74 18 76 30C88 29 96 38 94 47C93 55 86 60 78 60Z';
+  const cloud = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="${CP}" fill="url(#${u}g)" stroke="url(#${u}s)" stroke-width="1.6" stroke-linejoin="round"/>`;
+  const sun = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${u}u)"/>`;
+  const moon = (t) => `<path transform="${t}" d="M72 14A36 36 0 1 0 102 66A29 29 0 0 1 72 14Z" fill="url(#${u}m)"/>`;
+  const drop = (x, y, h) => `<rect x="${x}" y="${y}" width="7" height="${h}" rx="3.5" fill="url(#${u}d)"/>`;
+  const flake = (x, y, r) => {
+    const a = +(r * 0.87).toFixed(1), b = +(r / 2).toFixed(1);
+    return `<path d="M${x} ${y - r}V${y + r}M${x - a} ${y - b}L${x + a} ${y + b}M${x - a} ${y + b}L${x + a} ${y - b}" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+  };
+  let body = '';
+  switch (kind){
+    case 'clear': body = sun(60, 50, 30) + `<circle cx="50" cy="40" r="19" fill="url(#${u}g)" opacity=".4"/>`; break;
+    case 'night': body = moon('translate(-12 4)') + `<circle cx="92" cy="22" r="2.4" fill="#fff"/><circle cx="104" cy="44" r="1.8" fill="#fff"/><circle cx="20" cy="26" r="1.8" fill="#fff"/>`; break;
+    case 'partly': body = sun(40, 34, 24) + cloud(14, 18, 1); break;
+    case 'partlynight': body = moon('translate(-26 -8) scale(.78)') + cloud(14, 18, 1); break;
+    case 'overcast': body = `<path transform="translate(36 2) scale(.8)" d="${CP}" fill="url(#${u}o)"/>` + cloud(6, 20, 0.95); break;
+    case 'fog': body = cloud(10, 4, 1) + [[22, 76, 70], [36, 86, 62]].map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="6" rx="3" fill="url(#${u}g)" stroke="url(#${u}s)" stroke-width="1"/>`).join(''); break;
+    case 'drizzle': body = cloud(10, 4, 1) + drop(38, 72, 10) + drop(56, 78, 10) + drop(74, 72, 10); break;
+    case 'rain': body = cloud(10, 4, 1) + drop(36, 70, 18) + drop(54, 76, 18) + drop(72, 70, 18); break;
+    case 'heavyrain': body = cloud(10, 4, 1) + drop(28, 70, 18) + drop(43, 78, 18) + drop(58, 70, 18) + drop(73, 78, 18) + drop(88, 70, 14); break;
+    case 'freezing': body = cloud(10, 4, 1) + drop(36, 70, 16) + drop(72, 70, 16) + flake(58, 82, 8); break;
+    case 'snow': body = cloud(10, 4, 1) + flake(34, 80, 7) + flake(58, 88, 7) + flake(82, 80, 7); break;
+    case 'heavysnow': body = cloud(10, 4, 1) + flake(28, 78, 7) + flake(48, 90, 7) + flake(68, 78, 7) + flake(88, 90, 7) + flake(58, 70, 5); break;
+    case 'thunder': body = cloud(10, 4, 1) + `<polygon points="64,58 42,86 57,86 50,102 78,72 63,72 74,58" fill="url(#${u}b)" stroke="#FFE08A" stroke-width="1" stroke-linejoin="round"/>` +
+      `<circle cx="26" cy="80" r="5" fill="#FFD93D"/><circle cx="90" cy="82" r="5" fill="#FFD93D"/><circle cx="34" cy="94" r="3" fill="#FFD93D"/><circle cx="80" cy="96" r="3.4" fill="#FFD93D"/>`; break;
+  }
+  return `<svg viewBox="0 0 120 104" width="100%" height="100%" aria-hidden="true">${defs}${body}</svg>`;
+}
+
 function renderWeatherFallback(wrap, message){
+  wrap.className = 'activity-weather-widget wb wb-empty';
   wrap.innerHTML = `
-    <div class="activity-weather-icon">🌡</div>
-    <div class="activity-weather-cond activity-weather-fallback">${escapeHtml(message)}</div>
+    <div class="wb-bg"></div>
+    <div class="wb-body"><div class="wb-cond wb-cond-sm">${escapeHtml(message)}</div></div>
   `;
 }
 
-/* Малює розширену картку погоди: іконка + температура + місто, стан + "відчувається
-   як", і сітку з вологістю, вітром та мін/макс температурою дня. */
+/* Банер: велика скляна іконка, температура, стан погоди та дрібні деталі. */
 function renderWeatherWidget(wrap, json, city){
   const cur = json.current;
   const info = weatherCodeInfo(cur.weather_code);
@@ -18766,21 +18891,26 @@ function renderWeatherWidget(wrap, json, city){
   const daily = json.daily || {};
   const max = daily.temperature_2m_max ? Math.round(daily.temperature_2m_max[0]) : null;
   const min = daily.temperature_2m_min ? Math.round(daily.temperature_2m_min[0]) : null;
+  const kind = weatherKind(cur.weather_code, cur.is_day !== 0);
+  const th = WB_THEMES[kind] || WB_THEMES.partly;
 
+  wrap.className = 'activity-weather-widget wb';
+  wrap.title = city || '';
+  wrap.style.setProperty('--wb-a', th[0]);
+  wrap.style.setProperty('--wb-b', th[1]);
+  wrap.style.setProperty('--wb-dot', th[2]);
+  const range = (max !== null && min !== null) ? ` · ↑${max}° ↓${min}°` : '';
   wrap.innerHTML = `
-    <div class="activity-weather-top">
-      <div class="activity-weather-icon">${info.emoji}</div>
-      <div class="activity-weather-main">
-        <div class="activity-weather-temp">${temp}°</div>
-        ${city ? `<div class="activity-weather-city">${escapeHtml(city)}</div>` : ''}
+    <div class="wb-bg"></div>
+    <div class="wb-dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="wb-art">${weatherArt(kind)}</div>
+    <div class="wb-body">
+      <div class="wb-temp">${temp}<span class="wb-deg"></span></div>
+      <div class="wb-info">
+        <div class="wb-cond">${escapeHtml(info.text)}</div>
+        <div class="wb-sub">відчув. ${feels}° · ${humidity}%</div>
+        <div class="wb-sub">${(max !== null && min !== null) ? '↑' + max + '° ↓' + min + '° · ' : ''}${wind} км/год</div>
       </div>
-    </div>
-    <div class="activity-weather-cond">${escapeHtml(info.text)} · відчувається як ${feels}°</div>
-    <div class="activity-weather-stats">
-      <div class="activity-weather-stat"><span class="activity-weather-stat-ic">💧</span>${humidity}%</div>
-      <div class="activity-weather-stat"><span class="activity-weather-stat-ic">💨</span>${wind} км/год</div>
-      ${max !== null ? `<div class="activity-weather-stat"><span class="activity-weather-stat-ic">⬆️</span>${max}°</div>` : ''}
-      ${min !== null ? `<div class="activity-weather-stat"><span class="activity-weather-stat-ic">⬇️</span>${min}°</div>` : ''}
     </div>
   `;
 }
