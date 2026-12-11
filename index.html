@@ -2025,26 +2025,6 @@ html.xm-theme .hws-nav { background: rgba(255,255,255,0.16); }
     cursor: pointer; margin-top: auto;
   }
   .settings-reset-btn:hover { color: var(--text-secondary); border-color: var(--text-tertiary); }
-  .settings-bg-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
-  .settings-bg-tile {
-    aspect-ratio: 3 / 4; border-radius: 12px; cursor: pointer; position: relative;
-    border: 2px solid transparent; background-size: cover; background-position: center;
-    background-color: #0d0f16; overflow: hidden;
-    transition: transform .12s ease, border-color .12s ease;
-  }
-  .settings-bg-tile:active { transform: scale(0.94); }
-  .settings-bg-tile.active { border-color: #fff; }
-  .settings-bg-tile.active::after {
-    content: '\2713'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    color: #fff; font-size: 17px; background: rgba(0,0,0,0.28); text-shadow: 0 1px 3px rgba(0,0,0,0.6);
-  }
-  .settings-bg-tile.none {
-    display: flex; align-items: center; justify-content: center; text-align: center;
-    font-size: 10.5px; font-weight: 600; line-height: 1.2; color: var(--text-secondary);
-    border: 2px dashed var(--card-border); background: transparent;
-  }
-  .settings-bg-tile.none.active { border: 2px solid #fff; color: #fff; }
-  .settings-bg-tile.none.active::after { content: none; }
   body.bg-image { background-repeat: no-repeat; background-size: cover; background-position: center top; }
   body.bg-none { background: var(--bg) !important; }
   /* На фото-фонах приглушені сірі тексти губляться — підсвітлюємо їх і даємо легку тінь */
@@ -3455,6 +3435,52 @@ html.xm-theme .hws-nav { background: rgba(255,255,255,0.16); }
   }
   .notes-input:focus { outline: none; border-color: var(--habit-accent, #3E9BFF); }
   .notes-input::placeholder { color: var(--text-tertiary); }
+  .notes-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .notes-photos:empty { display: none; }
+  .np-thumb, .np-add {
+    aspect-ratio: 1; border-radius: 12px; position: relative; overflow: hidden; cursor: pointer;
+    border: 1px solid var(--card-border); background: var(--track);
+    transition: transform .12s ease, border-color .12s ease;
+  }
+  .np-thumb:active, .np-add:active { transform: scale(0.95); }
+  .np-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
+  .np-add {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    background: transparent; border: 1.5px dashed var(--card-border); color: var(--text-tertiary);
+    font-size: 10.5px; font-weight: 600; line-height: 1.15; text-align: center; padding: 0;
+    font-family: inherit;
+  }
+  .np-add svg { width: 22px; height: 22px; }
+  .np-add:hover { color: var(--text-secondary); border-color: var(--text-tertiary); }
+  .np-add.busy { opacity: .5; pointer-events: none; }
+  .notes-photo-add-row { margin-top: 10px; }
+  .np-viewer {
+    position: fixed; inset: 0; z-index: 100000; background: rgba(5,6,10,0.94);
+    display: flex; flex-direction: column; touch-action: pan-y;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+    animation: npFade .18s ease;
+  }
+  @keyframes npFade { from { opacity: 0; } to { opacity: 1; } }
+  .np-v-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex: 0 0 auto; }
+  .np-v-count { flex: 1; color: #C9CEDB; font-size: 14px; font-weight: 600; }
+  .np-v-btn {
+    border: 0; border-radius: 999px; height: 38px; min-width: 38px; padding: 0 14px; cursor: pointer;
+    background: rgba(255,255,255,0.12); color: #fff; font: 600 13.5px 'Inter', sans-serif;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .np-v-btn:active { background: rgba(255,255,255,0.22); }
+  .np-v-btn svg { width: 18px; height: 18px; }
+  .np-v-del.confirm { background: #FF4D4D; }
+  .np-v-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 0 8px 14px; }
+  .np-v-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; user-select: none; -webkit-user-drag: none; }
+  .np-v-nav {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 50%;
+    background: rgba(255,255,255,0.14); color: #fff; font-size: 26px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; padding: 0 0 3px;
+  }
+  .np-v-nav:active { background: rgba(255,255,255,0.26); }
+  .np-v-nav.prev { left: 10px; } .np-v-nav.next { right: 10px; }
+  .np-v-nav[hidden] { display: none; }
 
   /* ---------- Modal ---------- */
   .overlay {
@@ -5176,6 +5202,13 @@ html.xm-theme .hws-nav { background: rgba(255,255,255,0.16); }
   .icon-option.selected { border-color: #3E9BFF; }
   .icon-option.selected svg { stroke: #3E9BFF; }
   .icon-option img { width: 20px; height: 20px; object-fit: cover; border-radius: 50%; }
+  .icon-option { position: relative; }
+  .icon-option .icon-del {
+    position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--bg-elevated); border: 1px solid var(--card-border);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .icon-option .icon-del svg { width: 10px; height: 10px; stroke: #FF5A5A; }
   .icon-option.add-icon-option { border-style: dashed; color: var(--text-tertiary); font-size: 18px; font-weight: 300; }
   .icon-option.add-icon-option:hover { color: var(--text-secondary); border-color: var(--text-secondary); }
 
@@ -7790,9 +7823,7 @@ setTimeout(rm,(hw||xm)?3600:2500)})();</script>
       <div><b>Ефект Chromatic Glow</b><span>Світіння на виконаних звичках</span></div>
       <div class="settings-switch" id="habitGlowSwitch" role="switch" aria-checked="true" aria-label="Ефект Chromatic Glow"></div>
     </div>
-    <div class="settings-modal-sub">Обери фон застосунку: кольорове підсвічення або без фону.</div>
-    <div class="settings-section-label">Фон</div>
-    <div class="settings-bg-row" id="settingsBgRow"></div>
+    <div class="settings-modal-sub">Обери колір підсвічення фону застосунку.</div>
     <div class="settings-section-label">Кольорове підсвічення</div>
     <div class="settings-swatch-row" id="settingsSwatchRow"></div>
     <div class="settings-section-label">Свій колір</div>
@@ -8256,7 +8287,8 @@ const ICONS = {
   sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   apple:    '<path d="M12 6c1-2 3-3 5-2-1 2-2 3-4 3M7 9c-2 1-3 4-2 7 1 2.5 3 5 5 5 1.5 0 2-1 4-1s2.5 1 4 1c2 0 4-2.5 5-5 1-3 0-6-2-7-2-1.2-4-1-5-1s-3-.2-5 1z"/>',
   music:    '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
-  moon:     '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>'
+  moon:     '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+  ice:      '<path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/>'
 };
 
 const ICON_IMAGES = {
@@ -8276,6 +8308,7 @@ const ICON_IMAGES = {
   apple: "data:image/webp;base64,UklGRuQDAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSO4CAAARX6CgbRsWl8PdiYiA275/uQbd/f/XttFXYGeVS87Ihc1Q9FTmHjOWmbn1VAZPF060XTiaTb/Pn6f493x/Hx3fEtH/CZB/0wuFQsHLTnTw0fv3798fz0z50SrSSZCRA8vomc9GaRm9+zIRLcEyn4n7yFipY5XLwitYhxkY6FjFfgbuwbruEZVH1mvZ/Si8+1fmwlTJ2NWIFoEfUvdgX+QpGSAJRWTBLgl5zgLAdpGobdfweD5L3RApGbuTwjvQAZAE8hnsi0QyDgBFeWEXB0wlA+CkzNv9INQLAOpe024L12cAkrBtVfe4ojaAbR2ropCPAXhubK57bPsN7BuhsEdtu3iz8C9YfRyVDN4D8GxlDUjmrm6SLO43QLF86NLlI8OeZDLqAP2S6SawIwuFyqGdQ15qvlc0VK1uYIm+fLe6tjZ3ZURExoBa6uDj2bW1D0d9ioFHBuvOHfXlHnBSZPDiKtLJs00EA1PonVzbdA44FX0xbdDz+SZn0QSs56aBxuMubJ8Hru4bO9XrnpuBDtxvdzMOwobvYqDDgO0uXoKy7ulFbQ5s0dtvSE7qjYE09tWaLMhrDXRpdmidBe2PWmM8DU9pgScJlFo8yOlEHaKizoAh2qGzH8Q1nbNMJ3XuMv2o84Lphs4YU/2P6fc/vTGmG5n7Uee3zL1gOqlzl6mmc5Zph85+pn6dAUOU14k6RDkdafMkgVKTJ/aUFnjqojzGc0rrLs8Orf08fVoDXZYk1JI2S+yrLbDcEPUxlpN6Z1n69UqGJKcXtTliX08WOG6IwxccNRf7DUWfi6jNkAQuZJ6hLk7vMtTclLoEeTfSchf7jsbc/SiO9xtn/a6k5SoJnL109aM4LxlHRXey6Cb2Cc65OSmEUctFkmOQc8bBD0IZLeklmznkc6N2UlhfW63ZNAKagaVez48evrTSIx4V3tLUOsl3G0WkPGVSH0eFeeDizNrc092epAcuTq/OXtkk5IPV4Q3Se7Ay7Mn/1gFWUDgg0AAAALAMAJ0BKoAAgAA+wVSnTD+kpCItH1g78BgJaQAW1j0l/AD9K6dA4ACI100Wsfab7LuNgciwGH1JNscnWI2mrCJW534VbgXupgWNF/GV0vPgNmSmL51Lysz7IDPlrHS8z6Imc2u1M9kwnZDhgUxgAP70vL/eGg//zwf/52L//z68koR896nKAB5rcs9Xv+dA//0Ef/52L//z7C3fcBGrcfeXPR2vHzFFAwGe+KxAyIrxXRReqGWsdJ3VnoRJqsctJhoyMi4uDULU9U3/Z/eAAAA=",
   music: "data:image/webp;base64,UklGRjIDAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSDcCAAARX6CobRs4VQD9nltEBLTy3r0FcgWAUtvmSU4yn4OrFM5mKI1hmpinMjMFJsaNXWkMypoNuvd5Se9O75W7RPR/AuAf7CQv0TjxtYWRO/4lJ9GvZCLciZM8Xh9m4fZ8yUm8ec+i505sBajo28RE5nFOonKYoCTc8S9XEjUpie7HuQD16bjjmwEaDStIiMzjE4mGSbjjXwKJxgmIR7k8xklgTWK88aUiZLaK3ArcRJmbE3FL8ZN/L0Jvm1W4M93klvl4C301FsA5k/zOdHMSrp9yCL2FvmoLbmbgLfQ1JUGRWrjztDkJ6meUQm+hv8kCXULh4lRTEgwSmqsGs3TCSmDm29z2LG7LP729vzmdP73Ufysi01TNSXRvBt7O1AUb8SlARAwlF7EuUZHFA4m8UmWk1GniEJmlIm6ryEwU6bg9k31NXXopSWZsK8jnvS3Ueo9UHgSoqLZP5UGEps71EmZSV2hKFIkcorkyjc7InBPROEBzKT3fNuGUKe1ZJu5jDI7ePJg8jUOUtTpMiFIsRa0qE04UB5zr+LaJEYxlX2cOTL6L575Og5GVeJxIbc82sq+3rATnau1A4yUo35cqSzaRYTVxoeDXg9kVvQ416Cp/J7xrGXqnV6UBD4IbvAELDI9o+QkdMXYS5L2F2xaYdiKdl5YOgJvJNiXBvCjptAP5Uw0/Qe++xhDQFyUlv4IBvJcq94CjuFBYslnA6NV3duuA6djVtXCxFtimP+e+7UxVA2PhNlbD/5YAVlA4INQAAABwCQCdASqAAIAAPrlKmUq/pCIiM38oo/AXCWkNtKoAAAWRi2KixtYdUxk+/Au/WuHbzxCfHShVXRyMAZXruWnhUfom8b9bjTqverIYRyW+cglE6yAA/vWDkwf//Xajfm+vvwpT/+i3//RM///Q4ZLr9xZlkr95wQMzuEODaY2/JD2rhH//qzea//9dtOvMg5f8ApbMJWWj/k5DflRJtHEVsPM4iGNnI1UG3n1DeeZVj+nbFtHU/+XHnsztIv/6uWYdzFAl9OwH7uTvh+cWg4H+dPAAAA==",
   moon: "data:image/webp;base64,UklGRjoDAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSFwCAAARX6CgbRsWF8PbjYhAp+rrZ4eQcmt7IkmVarLDM5LJMTlGxczLoBgVoxueKTk8pZvy/buG5Mv3ul0T0X9FkiRDNcbOaRa+4P0Xl1IoJZ0Lj95VAhl+c6uJpmHUPbihvAygGDrWBRpEQcwVzlLYgtIsFfJMYZgt1jCG0fZrKmINo7VHVNxWYfhKxXxS2E1ErZi5a4MGEQhfiLC72zMmqkFnjGN0+xy9Tm2QWzJG4gheGDXwEVwSeGVQGxkA7QZbXcpMDD0OfPT4E2KcNLOOMNosgU/ukJkaAHsWEuhbKYZeCaPyzBCazzmwQe/cho/e+VeekowNBXBaNDuE5jOcPUIfuyC03SVthPKkCOw3JWkbFMOYLTJr1mat1GBAZv12bWUa7HZEn+AEPpowioaq4QzAeS5/EWOjvN1iPa8kw6BN3O/RCykGQUQ87oEt74LDunTcRw9fcKBW1LMD9O9r16xShTNcyLc7ZQTz8T0ndPOZR9gieVDzyt+IaOTgyaqS9Dz01B4TCioFX15c+VMht8AvjVYTf9DM/nXyy7hvpOO7XmdbHl/CJ42qiLoHJ0TrfNd1kLPHYw31dfUjD0+0y6MkRU5yd/r71+mtY07+wkUwI7TzD7PeVIKHZePxrhDTTtlPhLAgISM3rykn38lY4QZzuQYRSmsty5BQfk8LtS6XFNseLooNZt2Y8gTklXbhU0Qkgx7KzfHd95p/Y58nJEPXXJ1Unlzhq1w55uiE7Fe444e2xv5eJf0RnD/R5sBf4clLx4Oft7pg5vR9j/IgUjey+OjRo6WxBuX9kxYPVlA4ILgAAAAwDQCdASqAAIAAPsFUpUunpKOhrh9oOPAYCWlu3Qprfw1/Hfwg/QCncxapPlP3hMOVH4nq4i0R5KXgkf0ohUWLJtI8tKUtY8ct4nTywClnoSQcpGVT55RB6acoobtFTv6Di4HQ3t81wd/rUluQhZNZzIAA/vS9chxF9qQz1YYRFzSjs9PY//1HnOSpJxdtPRoNDhJ5mKHlgFModzNnv27//UGFMqZTRUGwWMSHQFcav8/8UmPIAAAA",
+  ice: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMjggMTI4Jz48ZyBmaWxsPSd3aGl0ZScgc3Ryb2tlPSd3aGl0ZScgc3Ryb2tlLXdpZHRoPSc2JyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNNjQgMTJMMTEwIDM4TDY0IDY0TDE4IDM4WicgdHJhbnNmb3JtPSd0cmFuc2xhdGUoNjQgMzgpIHNjYWxlKC43OCkgdHJhbnNsYXRlKC02NCAtMzgpJy8+PHBhdGggZD0nTTE4IDM4TDY0IDY0VjExNkwxOCA5MFonIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDQxIDc3KSBzY2FsZSguNzgpIHRyYW5zbGF0ZSgtNDEgLTc3KScvPjxwYXRoIGQ9J00xMTAgMzhMNjQgNjRWMTE2TDExMCA5MFonIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDg3IDc3KSBzY2FsZSguNzgpIHRyYW5zbGF0ZSgtODcgLTc3KScvPjwvZz48L3N2Zz4=",
 };
 
 const COLORS = [
@@ -8284,7 +8317,7 @@ const COLORS = [
   ['#9248FF', '#BD7EFF'],
   ['#F129FF', '#FF76FF'],
   ['#FF38A0', '#FF85CA'],
-  ['#FF2951', '#FF667E'],
+  ['#FF1A1A', '#FF6161'],
   ['#FF2929', '#FF7676'],
   ['#FF3A29', '#FF7A57'],
   ['#FF8229', '#FFA929'],
@@ -8295,7 +8328,18 @@ const COLORS = [
   ['#1FFFC7', '#4FF8D5'],
   ['#29E5FF', '#66F2FF'],
   ['#7F8DA9', '#B3BDD0'],
+  // ── додаткові відтінки ──
+  ['#B5E61D', '#DDF76B'], // лайм
+  ['#00897B', '#4DD0C1'], // бірюзовий
+  ['#1E3A8A', '#5A7BE0'], // темно-синій
+  ['#9B1C3A', '#E0587A'], // бордовий
+  ['#FF8A6B', '#FFC2A8'], // персиковий
+  ['#8B5A2B', '#C99763'], // коричневий
+  ['#A78BFA', '#D4C4FF'], // лавандовий
+  ['#2A2D36', '#6A7080'], // графітовий
+  ['#08080A', '#555B68'], // чорний
 ];
+const COLORS_AUTO_COUNT = 16; // нові звички автоматично отримують колір лише з базових 16 (додаткові — вручну)
 
 /* ================= СТАН (зберігається у localStorage браузера на пристрої) ================= */
 let customTags = [];    // власні хештеги: { id, name, c }
@@ -10495,9 +10539,11 @@ function saveState(){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ habits, activeHabitId, nextId, customIcons, lastActiveDateKey, celebratedAllDoneKey, lateFinishDays, earlyFinishDays, seenBadgeIds, quickTasks, quickTasksDateKey, taskArchive, sprout, lists, moodLog, bookshelfBooks, bookViewMode, countdowns, calEvents, eventsViewMode, weeklyCardsHidden, waterGoal, waterLog, waterGoalReachedDays, stopwatchState, quickNoteText, tallyCounter, monthlyStatsShownKey, monthlyStatsLastPeriod, monthlyStatsExpiresAt, mealLog, customTags, tagFilter, evrDismissed, vacations, hwEvent }));
     showSaveStatus('Збережено');
+    return true;
   }catch(e){
     console.error('Не вдалося зберегти дані:', e);
     showSaveStatus('Помилка збереження', true);
+    return false;
   }
 }
 
@@ -10510,6 +10556,7 @@ function loadState(){
       habits = parsed.habits || [];
       habits.forEach(h => {
         if (typeof h.notes !== 'string') h.notes = '';
+        h.photos = Array.isArray(h.photos) ? h.photos.filter(p => p && typeof p.d === 'string') : [];
         if (!Array.isArray(h.tags)) h.tags = [];
         if (h.frequency !== 'weekly') h.frequency = 'daily';
         if (!Array.isArray(h.weekdays)) h.weekdays = [];
@@ -16934,7 +16981,22 @@ document.getElementById('tagNewInput').addEventListener('keydown', (e) => { if (
 // Кольори для ефекту Chromatic Glow: беремо головний колір звички, робимо його насиченим,
 // а другий колір — той самий відтінок зі зсувом (а не бліду пастель із палітри).
 // Завдяки цьому ефект виглядає однаково яскраво для будь-якої звички.
+// Додаткові відтінки палітри: glowPair() підганяє будь-який колір під l≈50–58% і s≈92%,
+// через що темні/світлі/нейтральні виходили копіями базових. Тут для них задано свій характер.
+const GLOW_EXTRA = {
+  '#B5E61D': ['hsl(74 80% 48%)',  'hsl(96 70% 58%)'],   // лайм
+  '#00897B': ['hsl(174 90% 30%)', 'hsl(166 65% 48%)'],  // бірюзовий
+  '#1E3A8A': ['hsl(226 70% 32%)', 'hsl(222 75% 52%)'],  // темно-синій
+  '#9B1C3A': ['hsl(346 70% 34%)', 'hsl(350 65% 50%)'],  // бордовий
+  '#FF8A6B': ['hsl(14 100% 71%)', 'hsl(28 100% 78%)'],  // персиковий
+  '#8B5A2B': ['hsl(30 52% 34%)',  'hsl(34 50% 52%)'],   // коричневий
+  '#A78BFA': ['hsl(255 94% 76%)', 'hsl(270 90% 83%)'],  // лавандовий
+  '#2A2D36': ['hsl(226 12% 20%)', 'hsl(220 10% 42%)'],  // графітовий
+  '#08080A': ['hsl(240 8% 5%)',   'hsl(220 6% 24%)']    // чорний
+};
 function glowPair(c0){
+  const ov = GLOW_EXTRA[String(c0 || '').trim().toUpperCase()];
+  if (ov) return { g1: ov[0], g2: ov[1] };
   let r = 111, g = 47, b = 255;
   const m = /^#?([0-9a-f]{6})$/i.exec(String(c0 || '').trim());
   if (m){ const n = parseInt(m[1], 16); r = (n >> 16) & 255; g = (n >> 8) & 255; b = n & 255; }
@@ -17136,6 +17198,8 @@ function renderDetailOverlay(){
       <div class="notes-section">
         <div class="notes-label">Нотатки</div>
         <textarea class="notes-input" id="habitNotesInput" placeholder="Занотуйте деталі, план чи нагадування для себе...">${escapeHtml(h.notes)}</textarea>
+        <div class="notes-photos" id="notesPhotos"></div>
+        <input type="file" id="notesPhotoInput" accept="image/*" multiple hidden>
       </div>
 
       <div class="divider"></div>
@@ -17218,9 +17282,176 @@ function renderDetailOverlay(){
     notesInput._saveTimer = setTimeout(() => { saveState(); }, 500);
     autoGrowNotes();
   });
+  bindNotesPhotos(h);
 
   renderCalendar(h);
   recalcStats(h);
+}
+
+/* ================= ФОТО В НОТАТКАХ ЗВИЧКИ ================= */
+const NOTE_PHOTO_MAX = 12;       // максимум фото на одну звичку
+const NOTE_PHOTO_FULL = 1100;    // довша сторона повного фото, px
+const NOTE_PHOTO_THUMB = 280;    // довша сторона мініатюри, px
+
+// Читає файл, стискає до JPEG і повертає { id, t: мініатюра, d: повне фото } (щоб localStorage не переповнювався)
+function makeNotePhoto(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Не вдалося прочитати зображення')); };
+    img.onload = () => {
+      try{
+        const draw = (maxSide, quality) => {
+          const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * k));
+          c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); // прозорі PNG → білий фон
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          return c.toDataURL('image/jpeg', quality);
+        };
+        const d = draw(NOTE_PHOTO_FULL, 0.72);
+        const t = draw(NOTE_PHOTO_THUMB, 0.7);
+        URL.revokeObjectURL(url);
+        resolve({ id: 'np_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, d });
+      }catch(err){ URL.revokeObjectURL(url); reject(err); }
+    };
+    img.src = url;
+  });
+}
+
+function renderNotesPhotos(h){
+  const box = document.getElementById('notesPhotos');
+  if (!box) return;
+  const photos = h.photos || [];
+  box.innerHTML = photos.map((p, i) =>
+    `<div class="np-thumb" data-i="${i}"><img src="${p.t || p.d}" alt="Фото ${i + 1}" loading="lazy"></div>`
+  ).join('') + (photos.length < NOTE_PHOTO_MAX
+    ? `<button type="button" class="np-add" id="notesPhotoAddBtn" title="Додати фото">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+         <span>Фото</span>
+       </button>`
+    : '');
+  box.querySelectorAll('.np-thumb').forEach(el => el.addEventListener('click', () => openNotePhotoViewer(h, Number(el.dataset.i))));
+  const addBtn = document.getElementById('notesPhotoAddBtn');
+  if (addBtn) addBtn.addEventListener('click', () => document.getElementById('notesPhotoInput').click());
+}
+
+function bindNotesPhotos(h){
+  renderNotesPhotos(h);
+  const input = document.getElementById('notesPhotoInput');
+  if (!input) return;
+  input.addEventListener('change', async () => {
+    const files = Array.from(input.files || []).filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name));
+    input.value = '';
+    if (!files.length) return;
+    if (!Array.isArray(h.photos)) h.photos = [];
+    const addBtn = document.getElementById('notesPhotoAddBtn');
+    if (addBtn) addBtn.classList.add('busy');
+    let added = 0, noSpace = false, failed = 0;
+    for (const f of files){
+      if (h.photos.length >= NOTE_PHOTO_MAX){ showSaveStatus('Максимум ' + NOTE_PHOTO_MAX + ' фото на звичку', true); break; }
+      try{
+        const photo = await makeNotePhoto(f);
+        h.photos.push(photo);
+        if (saveState() === false){ h.photos.pop(); noSpace = true; break; } // не вистачило місця у сховищі — відкочуємо
+        added++;
+      }catch(err){
+        console.error('Не вдалося додати фото:', err);
+        failed++;
+      }
+    }
+    renderNotesPhotos(h);
+    if (noSpace) showSaveStatus('Немає місця у сховищі — фото не додано', true);
+    else if (failed && !added) showSaveStatus('Не вдалося прочитати фото', true);
+    else if (added) showSaveStatus(added > 1 ? 'Додано фото: ' + added : 'Фото додано');
+  });
+}
+
+function openNotePhotoViewer(h, startIdx){
+  let idx = Math.max(0, Math.min(startIdx, (h.photos || []).length - 1));
+  if (!h.photos || !h.photos.length) return;
+  const ov = document.createElement('div');
+  ov.className = 'np-viewer';
+  ov.innerHTML = `
+    <div class="np-v-top">
+      <div class="np-v-count"></div>
+      <button type="button" class="np-v-btn np-v-del" title="Видалити фото">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        <span class="np-v-del-t">Видалити</span>
+      </button>
+      <button type="button" class="np-v-btn np-v-x" title="Закрити" aria-label="Закрити">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="np-v-stage">
+      <button type="button" class="np-v-nav prev" aria-label="Попереднє">‹</button>
+      <img class="np-v-img" alt="">
+      <button type="button" class="np-v-nav next" aria-label="Наступне">›</button>
+    </div>`;
+  document.body.appendChild(ov);
+  const imgEl = ov.querySelector('.np-v-img');
+  const countEl = ov.querySelector('.np-v-count');
+  const delBtn = ov.querySelector('.np-v-del');
+  const delTxt = ov.querySelector('.np-v-del-t');
+  const prevBtn = ov.querySelector('.np-v-nav.prev');
+  const nextBtn = ov.querySelector('.np-v-nav.next');
+  let delTimer = null;
+  const resetDel = () => { clearTimeout(delTimer); delBtn.classList.remove('confirm'); delTxt.textContent = 'Видалити'; };
+
+  const show = () => {
+    const n = h.photos.length;
+    idx = Math.max(0, Math.min(idx, n - 1));
+    imgEl.src = h.photos[idx].d;
+    countEl.textContent = (idx + 1) + ' / ' + n;
+    prevBtn.hidden = nextBtn.hidden = n < 2;
+    resetDel();
+  };
+  const go = (dir) => { const n = h.photos.length; if (n < 2) return; idx = (idx + dir + n) % n; show(); };
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    clearTimeout(delTimer);
+    ov.remove();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); }
+    else if (e.key === 'ArrowLeft'){ e.stopPropagation(); go(-1); }
+    else if (e.key === 'ArrowRight'){ e.stopPropagation(); go(1); }
+  };
+  document.addEventListener('keydown', onKey, true);
+
+  ov.querySelector('.np-v-x').addEventListener('click', close);
+  prevBtn.addEventListener('click', () => go(-1));
+  nextBtn.addEventListener('click', () => go(1));
+  // тап по порожньому фону закриває перегляд
+  ov.querySelector('.np-v-stage').addEventListener('click', (e) => { if (e.target.classList.contains('np-v-stage')) close(); });
+  ov.addEventListener('click', (e) => e.stopPropagation());
+  // свайп вліво/вправо
+  let sx = null, sy = null;
+  ov.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+  ov.addEventListener('touchend', (e) => {
+    if (sx === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    sx = sy = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  // видалення: перший тап просить підтвердження, другий — видаляє
+  delBtn.addEventListener('click', () => {
+    if (!delBtn.classList.contains('confirm')){
+      delBtn.classList.add('confirm');
+      delTxt.textContent = 'Точно видалити?';
+      delTimer = setTimeout(resetDel, 3000);
+      return;
+    }
+    h.photos.splice(idx, 1);
+    saveState();
+    renderNotesPhotos(h);
+    if (!h.photos.length){ close(); return; }
+    show();
+  });
+  show();
 }
 
 const WEEKDAY_SHORT = ['Нд','Пн','Вт','Ср','Чт','Пт','Сб']; // індекс = Date.getDay()
@@ -18106,8 +18337,16 @@ function buildIconGrid(){
   Object.keys(customIcons).forEach(id => {
     const opt = document.createElement('div');
     opt.className = 'icon-option' + (id === selectedIcon ? ' selected' : '');
-    opt.innerHTML = `<img src="${customIcons[id]}" alt="Своя іконка">`;
+    opt.innerHTML = `<img src="${customIcons[id]}" alt="Своя іконка"><span class="icon-del" title="Видалити іконку"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span>`;
     opt.addEventListener('click', () => { selectedIcon = id; buildIconGrid(); });
+    opt.querySelector('.icon-del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const used = habits.filter(h => h.icon === id).length;
+      if (!confirm(used ? 'Видалити цю іконку? Її використовують звички (' + used + '), у них стане стандартна.' : 'Видалити цю іконку?')) return;
+      delete customIcons[id];
+      if (selectedIcon === id) selectedIcon = 'drop';
+      buildIconGrid(); saveState(); renderAll();
+    });
     grid.appendChild(opt);
   });
   const addOpt = document.createElement('div');
@@ -18185,7 +18424,7 @@ function openCreateModal(){
   document.getElementById('habitModalTitle').textContent = 'Нова звичка';
   document.getElementById('habitNameInput').value = '';
   selectedIcon = 'drop';
-  selectedColorIdx = habits.length % COLORS.length;
+  selectedColorIdx = habits.length % COLORS_AUTO_COUNT;
   selectedGoal = 1;
   selectedFrequency = 'daily';
   selectedWeekdays = [];
@@ -18297,6 +18536,7 @@ document.getElementById('habitSaveBtn').addEventListener('click', () => {
       progress: 0,
       days: {},
       notes: '',
+      photos: [],
       reminder,
       frequency: selectedFrequency,
       weekdays: selectedFrequency === 'weekly' ? selectedWeekdays.slice() : [],
@@ -20323,7 +20563,7 @@ function saveBgAccent(accent, accent2){
 }
 const BG_IMAGES = []; // фото-фони прибрано — фон тепер повністю генерується CSS (див. body::before)
 const BG_MODE_KEY = 'habits-bg-mode-v1'; // 'glow' | 'none' | id зображення
-function loadBgMode(){ try { return localStorage.getItem(BG_MODE_KEY) || 'glow'; } catch(e){ return 'glow'; } }
+function loadBgMode(){ try { const m = localStorage.getItem(BG_MODE_KEY); return (m && m !== 'none') ? m : 'glow'; } catch(e){ return 'glow'; } }
 function saveBgMode(m){ try { localStorage.setItem(BG_MODE_KEY, m); } catch(e){} }
 function applyBgMode(mode){
   const b = document.body;
@@ -20336,19 +20576,6 @@ function applyBgMode(mode){
   } else if (mode === 'none'){
     b.classList.add('bg-none');
   }
-}
-function setBgMode(mode){
-  saveBgMode(mode);
-  applyBgMode(mode);
-  renderSettingsBgTiles();
-  renderSettingsSwatches(loadBgAccent());
-}
-function renderSettingsBgTiles(){
-  const cur = loadBgMode();
-  const row = document.getElementById('settingsBgRow');
-  row.innerHTML = `<div class="settings-bg-tile none${cur === 'none' ? ' active' : ''}" data-m="none">Без фону</div>` +
-    BG_IMAGES.map(x => `<div class="settings-bg-tile${cur === x.id ? ' active' : ''}" data-m="${x.id}" style="background-image:url('${x.thumb}')"></div>`).join('');
-  row.querySelectorAll('.settings-bg-tile').forEach(el => el.addEventListener('click', () => setBgMode(el.dataset.m)));
 }
 applyBgMode(loadBgMode());
 
@@ -20363,7 +20590,7 @@ function renderSettingsSwatches(current){
       applyBgAccent(s.accent, s.accent2);
       saveBgAccent(s.accent, s.accent2);
       document.getElementById('settingsColorPicker').value = s.accent;
-      saveBgMode('glow'); applyBgMode('glow'); renderSettingsBgTiles();
+      saveBgMode('glow'); applyBgMode('glow');
       renderSettingsSwatches(s);
     });
   });
@@ -20373,7 +20600,6 @@ function openSettingsModal(){
   const current = loadBgAccent();
   document.getElementById('settingsColorPicker').value = current.accent;
   renderSettingsSwatches(current);
-  renderSettingsBgTiles();
   document.getElementById('settingsOverlay').classList.add('open');
 }
 function closeSettingsModal(){
@@ -20405,14 +20631,14 @@ document.getElementById('settingsColorPicker').addEventListener('input', (e) => 
   const accent = e.target.value;
   applyBgAccent(accent, accent);
   saveBgAccent(accent, accent);
-  saveBgMode('glow'); applyBgMode('glow'); renderSettingsBgTiles();
+  saveBgMode('glow'); applyBgMode('glow');
   renderSettingsSwatches({ accent, accent2: accent });
 });
 document.getElementById('settingsResetBtn').addEventListener('click', () => {
   applyBgAccent(BG_ACCENT_DEFAULT.accent, BG_ACCENT_DEFAULT.accent2);
   saveBgAccent(BG_ACCENT_DEFAULT.accent, BG_ACCENT_DEFAULT.accent2);
   document.getElementById('settingsColorPicker').value = BG_ACCENT_DEFAULT.accent;
-  saveBgMode('glow'); applyBgMode('glow'); renderSettingsBgTiles();
+  saveBgMode('glow'); applyBgMode('glow');
   renderSettingsSwatches(BG_ACCENT_DEFAULT);
 });
 
@@ -26336,7 +26562,7 @@ function mqRunIntro(){
       const h = {
         id: nextId++, name,
         icon: ICONS[a.icon] ? a.icon : 'flame',
-        colors: COLORS[habits.length % COLORS.length],
+        colors: COLORS[habits.length % COLORS_AUTO_COUNT],
         goal, progress: 0, days: {}, notes: '',
         reminder: /^\d{2}:\d{2}$/.test(a.reminder || '') ? a.reminder : null,
         frequency: weekly ? 'weekly' : 'daily',
