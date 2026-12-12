@@ -1309,6 +1309,7 @@
   .sprout-quest-icon.icon-freeze { background: rgba(150,215,255,0.22); }
   .sprout-quest-icon.icon-water { background: rgba(80,170,255,0.24); }
   .sprout-quest-icon.icon-food { background: rgba(255,150,90,0.24); }
+  .sprout-quest-icon.icon-book { background: rgba(120,200,140,0.24); }
   .sprout-quest-row.sprout-quest-negative .sprout-quest-icon { background: rgba(150,215,255,0.22); }
   .sprout-quest-text { flex: 1; font-size: 13.5px; color: #fff; line-height: 1.3; }
   .sprout-quest-points {
@@ -9160,9 +9161,9 @@ function hwStart(){
     cycleStartDate: new Date().toISOString(),
     history: [hwFrozenEntry(backup)].concat(Array.isArray(backup.history) ? backup.history.filter(h => h && !h.frozen) : []), // заморожений росток + старі архівні
     maxLevelEver: 0,
-    awarded: { flame: {}, weekly: {}, tier: {}, water: null, meal: null },
+    awarded: { flame: {}, weekly: {}, tier: {}, water: null, meal: null, book: null },
     dailyBonus: { claimed: {} },
-    hhExtra: { flame: {}, weekly: {}, tier: {}, water: 0, meal: 0, allDone: 0 },
+    hhExtra: { flame: {}, weekly: {}, tier: {}, water: 0, meal: 0, book: 0, allDone: 0 },
     quests: backup.quests,
   });
   try{ hwRecordTierBase(); }catch(e){}
@@ -10082,6 +10083,7 @@ function hwOpenIntro(){
     ['✅', 'Закрив усі звички за день', '+5'],
     ['💧', 'День води виконано', '+2'],
     ['🍽️', 'День їжі виконано', '+2'],
+    ['📖', 'Відмітив сторінки книги', '+2'],
     ['🎁', 'Щоденний бонус', '+1…3'],
     ['⚡', 'Щаслива година', '×2'],
     ['🎃', '31 жовтня — усі бали', '×3'],
@@ -10297,9 +10299,10 @@ let sprout = {
     tier: {},   // { habitId: ['red','purple','blue'] } — які нові форми вогника вже нараховані
     water: null, // 'y-m-d' — за який день вже нараховано +2 за "закрий день води"
     meal: null,  // 'y-m-d' — за який день вже нараховано +2 за "закрий день їжі"
+    book: null,  // 'y-m-d' — за який день вже нараховано +2 за відмітку сторінок книги
   },
   dailyBonus: { claimed: {} }, // щоденний бонус: { 'y-m-d': бали } — за які дні тижня бонус уже забрано
-  hhExtra: { flame: {}, weekly: {}, tier: {}, water: 0, meal: 0, allDone: 0 }, // «зайві» бали щасливої години за кожне нарахування (щоб при скасуванні відкотити рівно стільки)
+  hhExtra: { flame: {}, weekly: {}, tier: {}, water: 0, meal: 0, book: 0, allDone: 0 }, // «зайві» бали щасливої години за кожне нарахування (щоб при скасуванні відкотити рівно стільки)
   quests: [
     { id: 'q1', text: 'Продовж 1 вогник', points: 1 },
     { id: 'q2', text: 'Продовж всі вогники, що є', points: 5 },
@@ -10308,6 +10311,7 @@ let sprout = {
     { id: 'q5', text: 'Заморозь вогник', points: -3 },
     { id: 'q6', text: 'Закрий день води', points: 2 },
     { id: 'q7', text: 'Закрий день їжі', points: 2 },
+    { id: 'q10', text: 'Відміть сторінки книги', points: 2 },
     { id: 'q8', text: 'Забери щоденний бонус', points: '+1–3' },
     { id: 'q9', text: 'Щаслива година (раз на 2 дні) — усі бали за завдання ×2', points: '×2' },
   ],
@@ -10370,7 +10374,7 @@ function hhEnsureExtra(){
   if (!e.flame || typeof e.flame !== 'object') e.flame = {};
   if (!e.weekly || typeof e.weekly !== 'object') e.weekly = {};
   if (!e.tier || typeof e.tier !== 'object') e.tier = {};
-  ['water', 'meal', 'allDone'].forEach(k => { if (typeof e[k] !== 'number') e[k] = 0; });
+  ['water', 'meal', 'book', 'allDone'].forEach(k => { if (typeof e[k] !== 'number') e[k] = 0; });
   return e;
 }
 
@@ -10493,6 +10497,17 @@ function awardSproutForMealDay(){
   sprout.awarded.meal = tk;
   const x = hhX(2);
   hhEnsureExtra().meal = x;
+  sprout.points = (sprout.points || 0) + 2 + x;
+  renderSproutBtn();
+}
+// +2 — відмітив сторінки в книзі (будь-яка книга). Раз на день; повторні відмітки того ж дня балів не додають.
+function awardSproutForBookDay(){
+  const tk = todayDateKeyStr();
+  if (!sprout.awarded) sprout.awarded = { flame: {}, weekly: {}, tier: {}, water: null, meal: null, book: null };
+  if (sprout.awarded.book === tk) return;
+  sprout.awarded.book = tk;
+  const x = hhX(2);
+  hhEnsureExtra().book = x;
   sprout.points = (sprout.points || 0) + 2 + x;
   renderSproutBtn();
 }
@@ -10710,6 +10725,7 @@ function loadState(){
             tierBase: (parsed.sprout.awarded.tierBase && typeof parsed.sprout.awarded.tierBase === 'object') ? parsed.sprout.awarded.tierBase : {},
             water: typeof parsed.sprout.awarded.water === 'string' ? parsed.sprout.awarded.water : null,
             meal: typeof parsed.sprout.awarded.meal === 'string' ? parsed.sprout.awarded.meal : null,
+            book: typeof parsed.sprout.awarded.book === 'string' ? parsed.sprout.awarded.book : null,
           };
         }
         if (parsed.sprout.hhExtra && typeof parsed.sprout.hhExtra === 'object') sprout.hhExtra = parsed.sprout.hhExtra;
@@ -14401,7 +14417,7 @@ function wireBookQuickLog(container){
         // саме він дає окремий шматок на шкалі з пробілом після нього.
         if (!Array.isArray(book.pagesLog)) book.pagesLog = [];
         const loggedPages = Math.min(add, total - prevPage);
-        if (loggedPages > 0) book.pagesLog.push({ date: bookTodayKey(), pages: loggedPages });
+        if (loggedPages > 0){ book.pagesLog.push({ date: bookTodayKey(), pages: loggedPages }); awardSproutForBookDay(); }
         saveState();
         try{ pinataEval(); }catch(e){}
       }
@@ -17292,9 +17308,11 @@ function renderDetailOverlay(){
 const NOTE_PHOTO_MAX = 12;       // максимум фото на одну звичку
 const NOTE_PHOTO_FULL = 1100;    // довша сторона повного фото, px
 const NOTE_PHOTO_THUMB = 280;    // довша сторона мініатюри, px
+// Спроби стиснення: якщо localStorage не вміщає фото, пробуємо менший розмір/якість, перш ніж здатись
+const NOTE_PHOTO_STEPS = [[900, 0.68], [700, 0.6], [520, 0.55]];
 
 // Читає файл, стискає до JPEG і повертає { id, t: мініатюра, d: повне фото } (щоб localStorage не переповнювався)
-function makeNotePhoto(file){
+function makeNotePhoto(file, fullSide = NOTE_PHOTO_FULL, fullQuality = 0.72){
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -17311,7 +17329,7 @@ function makeNotePhoto(file){
           ctx.drawImage(img, 0, 0, c.width, c.height);
           return c.toDataURL('image/jpeg', quality);
         };
-        const d = draw(NOTE_PHOTO_FULL, 0.72);
+        const d = draw(fullSide, fullQuality);
         const t = draw(NOTE_PHOTO_THUMB, 0.7);
         URL.revokeObjectURL(url);
         resolve({ id: 'np_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, d });
@@ -17353,9 +17371,13 @@ function bindNotesPhotos(h){
     for (const f of files){
       if (h.photos.length >= NOTE_PHOTO_MAX){ showSaveStatus('Максимум ' + NOTE_PHOTO_MAX + ' фото на звичку', true); break; }
       try{
-        const photo = await makeNotePhoto(f);
-        h.photos.push(photo);
-        if (saveState() === false){ h.photos.pop(); noSpace = true; break; } // не вистачило місця у сховищі — відкочуємо
+        let saved = false;
+        for (const [side, q] of NOTE_PHOTO_STEPS){
+          h.photos.push(await makeNotePhoto(f, side, q));
+          if (saveState() !== false){ saved = true; break; }
+          h.photos.pop(); // не вистачило місця у сховищі — відкочуємо і пробуємо менший розмір
+        }
+        if (!saved){ noSpace = true; break; }
         added++;
       }catch(err){
         console.error('Не вдалося додати фото:', err);
@@ -17363,7 +17385,11 @@ function bindNotesPhotos(h){
       }
     }
     renderNotesPhotos(h);
-    if (noSpace) showSaveStatus('Немає місця у сховищі — фото не додано', true);
+    if (noSpace){
+      let used = 0;
+      try{ used = Object.keys(localStorage).reduce((a, k) => a + k.length + (localStorage.getItem(k) || '').length, 0); }catch(e){}
+      showSaveStatus('Немає місця у сховищі' + (used ? ' (зайнято ≈' + (used / 1e6).toFixed(1) + ' МБ із ≈5)' : '') + ' — фото не додано', true);
+    }
     else if (failed && !added) showSaveStatus('Не вдалося прочитати фото', true);
     else if (added) showSaveStatus(added > 1 ? 'Додано фото: ' + added : 'Фото додано');
   });
@@ -21231,6 +21257,7 @@ function makeFreshSproutUrl(stage){
 const SPROUT_QUEST_ICONS = {
   q6: { emoji: '💧', cls: 'icon-water' },    // закрий день води
   q7: { emoji: '🍽️', cls: 'icon-food' },     // закрий день їжі
+  q10: { emoji: '📖', cls: 'icon-book' },    // відміть сторінки книги
   q1: { emoji: '🔥', cls: 'icon-flame' },     // продовж 1 вогник
   q2: { emoji: '⚡', cls: 'icon-bolt' },       // продовж всі вогники, що є
   q3: { emoji: '🏅', cls: 'icon-medal' },      // відкрий нову форму вогника
@@ -21317,7 +21344,7 @@ function openSproutInfo(){
   const items = [
     ['i-green', '🔥', 'Бали — автоматично', 'Продовжуй вогники звичок — і росток сам отримує бали. Вручну їх змінити не можна, усе чесно.'],
     ['i-gold', '🎁', 'Ріст і сюрпризи', 'Набирай бали, щоб піднімати рівень. На кожному новому рівні на тебе чекає щось цікаве.'],
-    ['i-violet', '💧', 'Не лише звички', 'Закривай день води й день їжі — це теж приносить бали. Повний список — нижче на сторінці.'],
+    ['i-violet', '💧', 'Не лише звички', 'Закривай день води й день їжі та відмічай сторінки книги — це теж приносить бали. Повний список — нижче на сторінці.'],
     ['i-blue', '❄️', 'Заморозка коштує', 'Заморозка вогника забирає 3 бали, але повертає їх, якщо скасувати заморозку.'],
   ];
   if (hw){
@@ -23492,7 +23519,7 @@ function xmOpenIntro(){
   const left = Math.max(1, Math.ceil((XM_END - Math.max(Date.now(), XM_START.getTime())) / 86400000));
   const thumbs = HW_SKINS.map(s => s.thumb || s.img).filter(Boolean);
   const strip = thumbs.concat(thumbs).map(s => `<div class="xi-tile"><img src="${s}" alt="" draggable="false" /></div>`).join('');
-  const earn = [['🔥', 'Продовжив вогник звички', '+1'], ['✅', 'Закрив усі звички за день', '+5'], ['💧', 'День води виконано', '+2'], ['🍽️', 'День їжі виконано', '+2'], ['⚡', 'Щаслива година', '×2'], ['🎅', '25 та 31 грудня — усі бали', '×3']];
+  const earn = [['🔥', 'Продовжив вогник звички', '+1'], ['✅', 'Закрив усі звички за день', '+5'], ['💧', 'День води виконано', '+2'], ['🍽️', 'День їжі виконано', '+2'], ['📖', 'Відмітив сторінки книги', '+2'], ['⚡', 'Щаслива година', '×2'], ['🎅', '25 та 31 грудня — усі бали', '×3']];
   const earnH = earn.map(([e, t, v], i) => `<div class="xi-row" style="animation-delay:${0.2 + i * 0.1}s"><span class="xi-row-i">${e}</span><span class="xi-row-t">${t}</span><span class="xi-row-v">${v}</span></div>`).join('');
   const gold = XA_GOLD_DAYS, x2 = [6, 12, 19];
   let cal = '';
@@ -26989,7 +27016,7 @@ function mqRunIntro(){
       if (total > 0 && book.currentPage >= total){ book.status = 'read'; if (!book.finishedAt) book.finishedAt = bookTodayKey(); fin = book; }
       if (!Array.isArray(book.pagesLog)) book.pagesLog = [];
       const logged = total ? Math.min(add, total - prev) : add;
-      if (logged > 0) book.pagesLog.push({ date: bookTodayKey(), pages: logged });
+      if (logged > 0){ book.pagesLog.push({ date: bookTodayKey(), pages: logged }); awardSproutForBookDay(); }
       saveState(); try { pinataEval(); } catch (e) {} try { renderBookScreenAndCard(); } catch (e) {}
       if (fin) setTimeout(() => { try { showBookFinishedOverlay(fin); } catch (e) {} }, 300);
       return { ok: true, msg: '«' + book.title + '»: +' + logged + ' стор., тепер ' + book.currentPage + (total ? ' / ' + total : '') + (fin ? ' — книгу дочитано!' : '') };
