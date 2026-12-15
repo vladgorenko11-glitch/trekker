@@ -10326,6 +10326,8 @@ const HH_EVERY_DAYS = 2;
 const HH_FIRST_START = 9;   // найраніший початок — 09:00
 const HH_LAST_START = 20;   // найпізніший початок — 20:00
 const HH_DURATION_MS = 60 * 60 * 1000;
+const HH_FORCED_MS = 3 * 60 * 1000;
+const HH_FORCED_END = Date.now() + HH_FORCED_MS;
 
 function hhDayIndex(d){ return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
 function hhRandHour(dayIdx){
@@ -10349,6 +10351,9 @@ function happyHourNow(){
   let res = null;
   const w = happyHourWindowForDate(now);
   if (w && t >= w.start.getTime() && t < w.end.getTime()) res = { start: w.start, end: w.end, msLeft: w.end.getTime() - t };
+  // Разова щаслива година на 3 хв від моменту відкриття сторінки
+  const forcedLeft = HH_FORCED_END - t;
+  if (forcedLeft > 0 && (!res || forcedLeft > res.msLeft)) res = { start: new Date(HH_FORCED_END - HH_FORCED_MS), end: new Date(HH_FORCED_END), msLeft: forcedLeft };
   // Адвент-подарунок «×2 на 5 годин»: працює як щаслива година (не складається з нею — завжди лише ×2)
   const bl = xmBoostLeft();
   if (bl > 0 && (!res || bl > res.msLeft)) res = { start: now, end: new Date(t + bl), msLeft: bl, boost: true };
@@ -22686,7 +22691,7 @@ function hhRenderBanner(){
   const val = document.getElementById('hhTimerVal');
   if (val) val.textContent = isBoost ? (Math.floor(totalSec / 3600) + ':' + String(Math.floor(totalSec % 3600 / 60)).padStart(2, '0') + ':' + ss) : (mm + ':' + ss);
   const fill = document.getElementById('hhBarFill');
-  if (fill) fill.style.width = Math.max(0, Math.min(100, hh.msLeft / (isBoost ? XA_X2_MS : HH_DURATION_MS) * 100)).toFixed(2) + '%';
+  if (fill) fill.style.width = Math.max(0, Math.min(100, hh.msLeft / (isBoost ? XA_X2_MS : (hh.end && hh.end.getTime() === HH_FORCED_END ? HH_FORCED_MS : HH_DURATION_MS)) * 100)).toFixed(2) + '%';
   // Якщо додаток був відкритий у момент початку — коротке сповіщення
   if (hhWasActive === false){
     showMilestoneToast(isBoost ? '🎁 Адвент-бонус: бали ×2 на ' + XA_X2_HOURS + ' годин!' : '⚡ Почалась щаслива година — бали ×2!');
