@@ -8270,7 +8270,73 @@ setTimeout(rm,(hw||xm)?3600:2500)})();</script>
   <div class="detail-modal-wrap" id="clawModalWrap"></div>
 </div>
 
-<script>
+<script id="idb-boot">
+/* Сховище стану в IndexedDB замість localStorage (ліміт ≈5 МБ) + відкладений запуск скриптів застосунку,
+   поки стан не прочитано. Без цього після додавання фільмів/постерів/фото localStorage переповнювався,
+   збереження мовчки падало, і після перезаходу все відкочувалось. */
+(function(){
+  var DBN='habits-db', ST='kv';
+  var IDBS = window.IDBS = { ok:false, db:null };
+  window.__idbRec = null;
+  function open(){
+    return new Promise(function(res,rej){
+      if (!window.indexedDB){ rej(new Error('no idb')); return; }
+      var r;
+      try{ r = indexedDB.open(DBN,1); }catch(e){ rej(e); return; }
+      r.onupgradeneeded=function(){ try{ r.result.createObjectStore(ST); }catch(e){} };
+      r.onsuccess=function(){ res(r.result); };
+      r.onerror=function(){ rej(r.error||new Error('idb err')); };
+      r.onblocked=function(){ rej(new Error('idb blocked')); };
+    });
+  }
+  IDBS.get=function(k){
+    return new Promise(function(res,rej){
+      try{
+        var q=IDBS.db.transaction(ST,'readonly').objectStore(ST).get(k);
+        q.onsuccess=function(){ res(q.result); };
+        q.onerror=function(){ rej(q.error); };
+      }catch(e){ rej(e); }
+    });
+  };
+  IDBS.put=function(k,v){
+    return new Promise(function(res,rej){
+      try{
+        var tx=IDBS.db.transaction(ST,'readwrite');
+        tx.objectStore(ST).put(v,k);
+        tx.oncomplete=function(){ res(true); };
+        tx.onerror=function(){ rej(tx.error); };
+        tx.onabort=function(){ rej(tx.error||new Error('abort')); };
+      }catch(e){ rej(e); }
+    });
+  };
+  var idbReady=false, domReady=false, started=false;
+  function start(){
+    if (started || !idbReady || !domReady) return;
+    started=true;
+    var list=[].slice.call(document.querySelectorAll('script[type="text/plain"][data-app]'));
+    list.forEach(function(old){
+      var s=document.createElement('script');
+      if (old.getAttribute('data-sid')) s.id=old.getAttribute('data-sid');
+      s.text=old.text;
+      old.parentNode.replaceChild(s, old);
+    });
+  }
+  function idbDone(){ idbReady=true; start(); }
+  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ domReady=true; start(); });
+  else domReady=true;
+  var timer=setTimeout(function(){ if(!idbReady){ IDBS.ok=false; idbDone(); } }, 4000);
+  open().then(function(db){
+    IDBS.db=db;
+    return IDBS.get('habits-state-v1').then(function(rec){
+      window.__idbRec = rec || null;
+      IDBS.ok=true;
+    });
+  }).catch(function(e){ IDBS.ok=false; try{ console.warn('IndexedDB недоступний, лишається localStorage', e); }catch(_){} })
+    .then(function(){ clearTimeout(timer); if(!idbReady) idbDone(); });
+  try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+})();
+</script>
+<script type="text/plain" data-app="1">
 /* ================= ІКОНКИ ================= */
 const ICONS = {
   meditate: '<circle cx="12" cy="6" r="2"/><path d="M4 18c1-3 4-4 4-4h8s3 1 4 4M8 14l-2 5M16 14l2 5"/>',
@@ -10339,8 +10405,7 @@ function hhRandHour(dayIdx){
 function happyHourWindowForDate(d){
   const idx = hhDayIndex(d);
   if (idx % HH_EVERY_DAYS !== 0) return null;
-  const shiftH = (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 17) ? 1 : 0; // разовий перенос на +1 год
-  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hhRandHour(idx) + shiftH, 0, 0, 0);
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hhRandHour(idx), 0, 0, 0);
   return { start, end: new Date(start.getTime() + HH_DURATION_MS) };
 }
 // Якщо щаслива година активна просто зараз — { start, end, msLeft }, інакше null
@@ -10550,10 +10615,33 @@ function renderStorageBanner(){
   }
 }
 
+function persistStateRaw(raw){
+  const ts = Date.now();
+  if (window.IDBS && IDBS.ok){
+    // Основне сховище — IndexedDB (десятки МБ). localStorage-копію більше не тримаємо — вона забирала ліміт ≈5 МБ.
+    IDBS.put(STORAGE_KEY, { raw, ts }).then(() => {
+      try{ localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(STORAGE_KEY + '-ts'); }catch(e){}
+    }).catch(err => {
+      console.error('IndexedDB: не вдалося зберегти', err);
+      try{ localStorage.setItem(STORAGE_KEY, raw); localStorage.setItem(STORAGE_KEY + '-ts', String(ts)); }
+      catch(e2){ showSaveStatus('Помилка збереження', true); }
+    });
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, raw);
+  try{ localStorage.setItem(STORAGE_KEY + '-ts', String(ts)); }catch(e){}
+}
+function loadStateRaw(){
+  let ls = null, lsTs = 0;
+  try{ ls = localStorage.getItem(STORAGE_KEY); lsTs = parseInt(localStorage.getItem(STORAGE_KEY + '-ts'), 10) || 0; }catch(e){}
+  const rec = window.__idbRec;
+  if (rec && rec.raw && (!ls || rec.ts >= lsTs)) return rec.raw;
+  return ls;
+}
 function saveState(){
   if (!storageAvailable) { showSaveStatus('Не збережено — сховище недоступне', true); return; }
   try{
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ habits, activeHabitId, nextId, customIcons, lastActiveDateKey, celebratedAllDoneKey, lateFinishDays, earlyFinishDays, seenBadgeIds, quickTasks, quickTasksDateKey, taskArchive, sprout, lists, moodLog, bookshelfBooks, bookViewMode, countdowns, calEvents, eventsViewMode, weeklyCardsHidden, waterGoal, waterLog, waterGoalReachedDays, stopwatchState, quickNoteText, tallyCounter, monthlyStatsShownKey, monthlyStatsLastPeriod, monthlyStatsExpiresAt, mealLog, customTags, tagFilter, evrDismissed, vacations, hwEvent }));
+    persistStateRaw(JSON.stringify({ habits, activeHabitId, nextId, customIcons, lastActiveDateKey, celebratedAllDoneKey, lateFinishDays, earlyFinishDays, seenBadgeIds, quickTasks, quickTasksDateKey, taskArchive, sprout, lists, moodLog, bookshelfBooks, bookViewMode, countdowns, calEvents, eventsViewMode, weeklyCardsHidden, waterGoal, waterLog, waterGoalReachedDays, stopwatchState, quickNoteText, tallyCounter, monthlyStatsShownKey, monthlyStatsLastPeriod, monthlyStatsExpiresAt, mealLog, customTags, tagFilter, evrDismissed, vacations, hwEvent }));
     showSaveStatus('Збережено');
     return true;
   }catch(e){
@@ -10566,7 +10654,7 @@ function saveState(){
 function loadState(){
   if (!storageAvailable) return;
   try{
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = loadStateRaw();
     if (raw){
       const parsed = JSON.parse(raw);
       habits = parsed.habits || [];
@@ -24774,7 +24862,7 @@ setTimeout(() => checkDailyBonus(), 600);
 setTimeout(() => checkEventReminder(), 1300);
 </script>
 
-<script>
+<script type="text/plain" data-app="1">
 /* ================= ПЕЙДЖЕР: свайп + перемикач між "Центр активності" та "Звички" ================= */
 (function () {
   const pager = document.getElementById('pager');
@@ -25043,7 +25131,7 @@ setTimeout(() => checkEventReminder(), 1300);
 .wn-prof i{display:block;height:9px;border-radius:6px;background:rgba(255,255,255,.4);width:55%}
 .wn-prof em{display:inline-block;margin-top:8px;padding:2px 9px;border-radius:99px;font:600 10.5px 'Inter',sans-serif;font-style:normal;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28)}
 </style>
-<script id="profile-js">
+<script type="text/plain" data-app="1" data-sid="profile-js">
 /* ================= ПРОФІЛЬ КОРИСТУВАЧА (сторінка справа від «Звичок») ================= */
 (function(){
   const PKEY = 'habits-profile-v1';
@@ -25556,6 +25644,8 @@ setTimeout(() => checkEventReminder(), 1300);
     S.$('bkSave').onclick = async () => {
       const data = {};
       for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); data[k] = localStorage.getItem(k); }
+      try{ if (window.IDBS && IDBS.ok){ const r = await IDBS.get('habits-state-v1'); if (r && r.raw) data['habits-state-v1'] = r.raw; } }catch(e){}
+      delete data['habits-state-v1-ts'];
       const d = new Date(), pad = n => String(n).padStart(2, '0');
       const name = `zvychky-${P.username || 'backup'}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
       const file = new File([JSON.stringify({ _app:'zvychky-backup', v:1, at:Date.now(), username:P.username, data })], name, { type:'application/json' });
@@ -25572,7 +25662,11 @@ setTimeout(() => checkEventReminder(), 1300);
         if (j._app !== 'zvychky-backup' || !j.data) throw 0;
         const when = new Date(j.at).toLocaleString('uk-UA');
         if (!confirm(`Відновити дані з копії від ${when}${j.username ? ' (@' + j.username + ')' : ''}? Поточні дані буде замінено.`)) return;
-        Object.keys(j.data).forEach(k => localStorage.setItem(k, j.data[k]));
+        for (const k of Object.keys(j.data)){
+          if (k === 'habits-state-v1-ts') continue;
+          if (k === 'habits-state-v1' && window.IDBS && IDBS.ok){ await IDBS.put(k, { raw: j.data[k], ts: Date.now() }); try{ localStorage.removeItem(k); localStorage.removeItem(k + '-ts'); }catch(e){} }
+          else localStorage.setItem(k, j.data[k]);
+        }
         location.reload();
       } catch(e){ status('Це не файл копії «Звичок»', true); }
     });
@@ -25591,7 +25685,7 @@ setTimeout(() => checkEventReminder(), 1300);
   render();
 })();
 </script>
-<script id="mquest-js">
+<script type="text/plain" data-app="1" data-sid="mquest-js">
 /* ================= КВЕСТ МІСЯЦЯ 2027 =================
    Кожен місяць 2027 — свій квест і свій бейдж (порядок = порядок місяців).
    Мета: разом закрити MQ_GOAL звичок за місяць (рахуємо всі відмічені дні звичок у цьому місяці).
@@ -25972,7 +26066,7 @@ function mqRunIntro(){
   }, 400);
 })();
 </script>
-<script id="whatsnew-js">
+<script type="text/plain" data-app="1" data-sid="whatsnew-js">
 /* ================= «ЩО НОВОГО» =================
    ОБОВ'ЯЗКОВЕ ПРАВИЛО: КОЖНА зміна цього файлу (нова функція, виправлення, покращення вигляду) = новий запис у WHATS_NEW, одразу, без нагадувань.
    Нове оновлення = новий об'єкт ЗВЕРХУ масиву WHATS_NEW (id унікальний). Показується лише найновіший запис,
@@ -26428,7 +26522,7 @@ function mqRunIntro(){
   .ai-set-btns .ai-set-main{ border:0; color:#fff; font-weight:700; background:linear-gradient(135deg,#3FA4FF,#1F78EE); }
 </style>
 
-<script id="ai-agent-js">
+<script type="text/plain" data-app="1" data-sid="ai-agent-js">
 /* ================= ШІ-ПОМІЧНИК (Gemini через /api/gemini) =================
    Помічник керує застосунком ТИМИ Ж функціями, що й кнопки: commitQuickTask, bumpHabitProgress, addWaterGlass…
    Тому нагороди, серії, звуки та збереження працюють як при ручних діях.
