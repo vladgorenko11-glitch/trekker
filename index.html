@@ -10339,7 +10339,8 @@ function hhRandHour(dayIdx){
 function happyHourWindowForDate(d){
   const idx = hhDayIndex(d);
   if (idx % HH_EVERY_DAYS !== 0) return null;
-  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hhRandHour(idx), 0, 0, 0);
+  const shiftH = (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 17) ? 1 : 0; // разовий перенос на +1 год
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hhRandHour(idx) + shiftH, 0, 0, 0);
   return { start, end: new Date(start.getTime() + HH_DURATION_MS) };
 }
 // Якщо щаслива година активна просто зараз — { start, end, msLeft }, інакше null
