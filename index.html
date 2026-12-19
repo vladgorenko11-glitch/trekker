@@ -10402,10 +10402,13 @@ function hhRandHour(dayIdx){
   return HH_FIRST_START + (x % (HH_LAST_START - HH_FIRST_START + 1));
 }
 // Вікно щасливої години для календарного дня d (або null, якщо в цей день її немає)
+// Разове перенесення: у вказані дати щаслива година — рівно о заданій годині (навіть якщо за розкладом її не було)
+const HH_OVERRIDES = { '2026-12-19': 15 }; // 19.12.2026: 15:00–16:00
 function happyHourWindowForDate(d){
   const idx = hhDayIndex(d);
-  if (idx % HH_EVERY_DAYS !== 0) return null;
-  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hhRandHour(idx), 0, 0, 0);
+  const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  if (HH_OVERRIDES[key] === undefined && idx % HH_EVERY_DAYS !== 0) return null;
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), HH_OVERRIDES[key] !== undefined ? HH_OVERRIDES[key] : hhRandHour(idx), 0, 0, 0);
   return { start, end: new Date(start.getTime() + HH_DURATION_MS) };
 }
 // Якщо щаслива година активна просто зараз — { start, end, msLeft }, інакше null
